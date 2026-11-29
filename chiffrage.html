@@ -53,6 +53,7 @@ const G=[
  {t:"📁 Projets",s:"plusieurs installations pour un même client",items:[
   {k:"projet",src:"calc",tool:"projet",ic:"📁",c:"#1F2328",n:"Dossier projet",d:"Regrouper chambres froides, blocage, clim, CHR, boulangerie… et calculer la centrale frigorifique."}]},
  {t:"📄 Contrats",s:"proposer un entretien",items:[
+  {k:"chm",src:"chm",ic:"🧩",c:"#1F7FC4",n:"Chiffrage maintenance",d:"Les ouvrages Maint d'Organilog en un clic : visites, temps réel, prix au tarif et prix proposé."},
   {k:"maint",src:"maint",ic:"🛠️",c:"#E4670A",n:"Contrat d'entretien",d:"Prix d'un contrat de maintenance selon le matériel, les visites et le client."}]},
  {t:"❄️ Froid",s:"on choisit le produit, le reste suit",items:[
   {k:"cf",src:"calc",tool:"cf",cat:1,ic:"🧊",c:"#2E8B57",n:"Chambres froides",d:"Viandes, poissons, fruits et légumes, crèmerie, boissons, négatif… plus de 40 produits, local déchets compris."},
@@ -70,7 +71,7 @@ const G=[
   {k:"boul",src:"calc",tool:"boul",ic:"🥐",c:"#A88F62",n:"Matériel boulangerie",d:"Fournil : pétrin, four, pousse contrôlée, froid, électricité et buées."}]}];
 const ALL=G.flatMap(g=>g.items),$=s=>document.querySelector(s),esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const LS=(k,v)=>{try{if(v===undefined)return localStorage.getItem("hub-"+k);localStorage.setItem("hub-"+k,v)}catch(e){return null}};
-const URLS={maint:"maintenance.html?embed=1",clim:"clim.html?embed=1",calc:"calculs.html?embed=1"},V=(new URLSearchParams(location.search)).get("v")||"";
+const URLS={chm:"maint-ouvrages.html?embed=1",maint:"maintenance.html?embed=1",clim:"clim.html?embed=1",calc:"calculs.html?embed=1"},V=(new URLSearchParams(location.search)).get("v")||"";
 const frames={};
 function frame(src){if(frames[src])return frames[src];const f=document.createElement("iframe");f.title=src;f.allow="geolocation; camera";f.src=URLS[src]+(V?"&v="+V:"");
   if(src==="calc")f.addEventListener("load",()=>{try{const st=f.contentDocument.createElement("style");st.textContent="nav.tools{display:none!important}";f.contentDocument.head.appendChild(st)}catch(e){}});
