@@ -187,6 +187,7 @@ small.just{display:block;font-size:11px;color:var(--muted)}
 .rep .replegend .lv small{font-size:12px;color:var(--muted);margin:0}
 .rep .replegend .hors{grid-column:1/-1;font-size:12.5px;color:var(--muted)}
 .pill.fer{display:inline-block;margin-top:3px;background:#FCEBDD;color:#8E2344;border:1px solid #E4670A;font-size:11px;font-weight:700;border-radius:999px;padding:0 7px;white-space:nowrap}
+.codes.al{display:inline-flex;align-items:center;gap:4px;margin:1px 0}.alx{border:0;background:none;cursor:pointer;color:#8E2344;font-size:11px;padding:0 2px}tr.sus td:first-child{font-weight:600}.pill{display:inline-block;font-size:10px;font-weight:700;color:#8E2344;border:1px solid #8E2344;border-radius:999px;padding:0 6px;margin-left:4px}
 </style>
 <script>if(/[?&]embed=1/.test(location.search))document.documentElement.classList.add("embed")</script>
 <style>
@@ -433,7 +434,12 @@ try{const st=localStorage.getItem("hx-import");if(st)applyImport(JSON.parse(st),
 /* ----- Calculs ----- */
 /* reconnaissance tolérante : sans accents ni majuscules, et par début de nom ("ZZZ Dépôt Creissels" = dépôt) */
 const norm=x=>String(x||"").normalize("NFD").replace(/[\u0300-\u036f]/g,"").replace(/[\u2019\u2018`´]/g,"'").toLowerCase().replace(/\s+/g," ").trim();
-function codeOf(c){const n=norm(c);return CODES.find(x=>n===norm(x.code)||n.startsWith(norm(x.code)+" "))}
+function aliasOf(code){const a=(R.alias||{})[code];return Array.isArray(a)?a:[]}
+function codeOf(c){const n=norm(c);if(!n)return undefined;const hit=v=>{const m=norm(v);return !!m&&(n===m||n.startsWith(m+" "))};return CODES.find(x=>hit(x.code)||aliasOf(x.code).some(hit))}
+/* clients vus dans les données chargées et non reconnus comme code : pour la table de correspondance */
+const SUSPECT=/^(zzz|aaa|xxx|_|\*|-)|depot|dépôt|trajet|route|repas|panier|resto|restaurant|conge|congé|cp\b|ecole|école|cfa|astreinte|permanence|fournisseur|atelier|recup|récup|maladie|arret|arrêt|absence|pause|formation|bureau|gestion|interne/i;
+function clientsVus(){const m={};DATA.forEach(e=>{const c=String(e.client||"").trim();if(!c||codeOf(c))return;const d=Math.max(0,toM(e.fin)-toM(e.deb));const o=m[c]=m[c]||{n:0,min:0,techs:new Set()};o.n++;o.min+=d;if(e.tech)o.techs.add(e.tech)});
+  return Object.entries(m).map(([c,o])=>({c,n:o.n,min:o.min,nt:o.techs.size,sus:SUSPECT.test(norm(c))})).sort((a,b)=>(b.sus-a.sus)||(b.n-a.n))}
 function ov(a0,a1,b0,b1){return Math.max(0,Math.min(a1,b1)-Math.max(a0,b0))}
 function isTrajet(e){const c=codeOf(e.client);return !!c&&c.k==="trajet"}
 const ZERO={ferC:0,atelier:0,restoEC:0,ecole:0,nuitLegal:0,travail:0,inter:0,trajet:0,trajetND:0,depot:0,fourn:0,pause:0,hors:0,nuit:0,sam:0,dim:0,fer:0,panier:0,resto:0,recup:0,congesJ:0,maladieJ:0,perm:0};
@@ -700,11 +706,17 @@ function absPanel(){const S=window.__absSeen||{},ids=Object.keys(S),pend=window.
   const opt=(tid,v,l)=>`<option value="${v}"${absKind(tid,S[tid].title)===v?" selected":""}>${l}</option>`;
   return `<div class="panel"><h3>🏖️ Absences Organilog</h3><p class="hint" style="margin:0 0 10px">Les congés et les arrêts maladie se posent dans le module <b>Absences</b> d'Organilog, du premier au dernier jour, en une seule fois. La page compte chaque jour ouvré (lundi au vendredi, hors fériés) : 1 jour, ou ½ jour quand l'absence commence l'après-midi ou s'arrête le midi. Seules les absences <b>validées</b> comptent${pend?` (${pend} en attente de validation sur la période chargée)`:""}.</p>
    ${ids.length?`<div class="tblwrap"><table><thead><tr><th>Type d'absence Organilog</th><th>Nb</th><th>Compté comme</th></tr></thead><tbody>${ids.map(tid=>`<tr><td>${esc(S[tid].title||"Type n° "+tid)}</td><td class="num">${S[tid].n}</td><td><select data-abs="${esc(tid)}" aria-label="Compté comme">${opt(tid,"conges","Congés payés")}${opt(tid,"maladie","Maladie / arrêt")}${opt(tid,"recup","Récupération (déduite du compteur)")}${opt(tid,"ignore","Non compté")}</select></td></tr>`).join("")}</tbody></table></div>`:`<p class="hint" style="margin:0">Aucune absence trouvée sur la période chargée${window.__absErr?` (Organilog a répondu : ${esc(window.__absErr)})`:""}.</p>`}</div>`}
+function corrPanel(){const L=clientsVus(),show=window.__corrAll?L:L.filter(x=>x.sus).concat(L.filter(x=>!x.sus).slice(0,15)),nsus=L.filter(x=>x.sus).length;
+  const opts=`<option value="">Client réel (intervention)</option>`+CODES.map(c=>`<option value="${esc(c.code)}">${esc(c.label)}</option>`).join("");
+  return `<div class="panel"><h3>🔗 Correspondance des codes ${window.__SOCN||""}</h3><p class="hint" style="margin:0 0 10px">On ne renomme <b>rien</b> dans Organilog (lié à Codial) : on dit ici à la page ce que veut dire chaque client fictif. Ci-dessous, les clients non reconnus sur la période chargée${nsus?`, les <b>${nsus}</b> qui ressemblent à des codes en premier`:""}. Choisis le classement : il s'applique tout de suite et est enregistré pour tout le monde.</p>
+   ${L.length?`<div class="tblwrap"><table><thead><tr><th>Client Organilog</th><th class="num">Saisies</th><th class="num">Temps</th><th class="num">Techs</th><th>À classer en</th></tr></thead><tbody>${show.map(x=>`<tr${x.sus?' class="sus"':""}><td>${esc(x.c)}${x.sus?' <span class="pill">code ?</span>':""}</td><td class="num">${x.n}</td><td class="num">${fmt(x.min)}</td><td class="num">${x.nt}</td><td><select data-corr="${esc(x.c)}" aria-label="Classer ${esc(x.c)}">${opts}</select></td></tr>`).join("")}</tbody></table></div>
+   ${L.length>show.length||window.__corrAll?`<p style="margin:8px 0 0"><button type="button" class="btn" id="corr-all">${window.__corrAll?"Ne montrer que les codes probables":"Voir tous les clients ("+L.length+")"}</button></p>`:""}`:`<p class="hint" style="margin:0">Tous les clients de la période chargée sont reconnus.</p>`}</div>`}
 function reglesView(){
   const eff={atelier:"temps de travail · stat atelier",ecole:"temps de travail (formation), non majoré",depot:"temps de travail · stat dépôt",trajet:"un trajet dû par jour selon la règle ci-dessous ; les trajets entre chantiers comptent toujours",fourn:"temps de travail · stat fournisseur",perm:"jour d'astreinte (saisie sans durée possible) : chaque jour saisi compte pour une prime (week-end, jour férié…)",recup:"heures déduites du compteur d'heures sup.",conges:"jour ou demi-journée de congés payés",maladie:"jour ou demi-journée d'absence maladie (non travaillée)"};
-  return `<div class="panel"><h3>Codes Organilog</h3><p class="hint" style="margin:0 0 10px">Chaque saisie Organilog est classée selon le nom du client. Tout client réel compte comme intervention.</p><div class="tblwrap"><table><thead><tr><th>Client Organilog</th><th>Classé en</th><th>Effet</th></tr></thead><tbody>
-   ${CODES.map(c=>`<tr><td class="codes">${c.code}</td><td>${c.label}</td><td>${c.k==="repas"?"pause non comptée · 1 "+c.label.toLowerCase()+" par jour":eff[c.k]}</td></tr>`).join("")}
-   <tr><td><i>tout autre client</i></td><td>Intervention</td><td>temps de travail, au temps saisi par le technicien</td></tr></tbody></table></div></div>
+  return `<div class="panel"><h3>Codes Organilog</h3><p class="hint" style="margin:0 0 10px">Chaque saisie Organilog est classée selon le nom du client. Tout client réel compte comme intervention.</p><div class="tblwrap"><table><thead><tr><th>Client Organilog</th><th>Aussi reconnu sous le nom</th><th>Classé en</th><th>Effet</th></tr></thead><tbody>
+   ${CODES.map(c=>`<tr><td class="codes">${c.code}</td><td>${aliasOf(c.code).map((a,i)=>`<span class="codes al">${esc(a)} <button type="button" class="alx" data-alx="${esc(c.code)}" data-i="${i}" title="Retirer cette correspondance" aria-label="Retirer ${esc(a)}">✕</button></span>`).join(" ")||'<span class="z">–</span>'}</td><td>${c.label}</td><td>${c.k==="repas"?"pause non comptée · 1 "+c.label.toLowerCase()+" par jour":eff[c.k]}</td></tr>`).join("")}
+   <tr><td><i>tout autre client</i></td><td></td><td>Intervention</td><td>temps de travail, au temps saisi par le technicien</td></tr></tbody></table></div></div>
+  ${corrPanel()}
   ${absPanel()}
   <div class="panel"><h3>Plages et majorations</h3><p class="hint" style="margin:0 0 10px">Les montants (panier, astreinte, restaurant) et les primes mensuelles se saisissent dans l'onglet Montants &amp; primes.</p><div class="form">
     <label class="field"><span>Plage normale, début</span><input type="time" id="r-pd" value="${R.plageDeb}"></label>
@@ -909,9 +921,13 @@ function render(){
     $("#t-reset").addEventListener("click",()=>{TECHS=DEF_TECHS.map(t=>({...t}));persist("techs",null);fillTech();render()});
   }
   if(tab==="regles"){
+    const setAl=(code,list)=>{R={...R,alias:{...(R.alias||{}),[code]:list}};persist("regles",R);render()};
+    document.querySelectorAll("[data-corr]").forEach(sel=>sel.addEventListener("change",()=>{const code=sel.value,nm=sel.dataset.corr;if(!code)return;const cur=aliasOf(code);if(!cur.some(a=>norm(a)===norm(nm)))setAl(code,cur.concat(nm));toast("« "+nm+" » classé en "+CODES.find(c=>c.code===code).label)}));
+    document.querySelectorAll("[data-alx]").forEach(b=>b.addEventListener("click",()=>{const code=b.dataset.alx,l=aliasOf(code).slice();l.splice(+b.dataset.i,1);setAl(code,l);toast("Correspondance retirée")}));
+    const ca=document.getElementById("corr-all");if(ca)ca.addEventListener("click",()=>{window.__corrAll=!window.__corrAll;render()});
     document.querySelectorAll("[data-abs]").forEach(sel=>sel.addEventListener("change",()=>{R={...R,absTypes:{...(R.absTypes||{}),[sel.dataset.abs]:sel.value}};persist("regles",R);if(window.__rawOrg)applyImport(window.__rawOrg,false);toast("Type d'absence enregistré");render()}));
     $("#r-save").addEventListener("click",()=>{R={...R,plageDeb:$("#r-pd").value,plageFin:$("#r-pf").value,nuitDeb:$("#r-nd").value,nuitFin:$("#r-nf").value,tHors:+$("#r-th").value,tNuit:+$("#r-tn").value,tSam:+$("#r-ts").value,tDim:+$("#r-td").value,tFer:+$("#r-tf").value,ferHS:$("#r-ferhs").checked,base:+$("#r-base").value||35,demiCP:+$("#r-cp").value||4,trajetMode:$("#r-tm").value,trajetChoix:$("#r-tc").value,debutSuivi:$("#r-ds")?$("#r-ds").value:R.debutSuivi};persist("regles",R);toast("Règles appliquées");render()});
-    $("#r-reset").addEventListener("click",()=>{R={...DEF,debutSuivi:R.debutSuivi,absTypes:R.absTypes};persist("regles",R);render()});
+    $("#r-reset").addEventListener("click",()=>{R={...DEF,debutSuivi:R.debutSuivi,absTypes:R.absTypes,alias:R.alias};persist("regles",R);render()});
   }
 }
 function fillTech(){const L=TS().length?TS():TECHS;if(!L.some(t=>t.nom===tech))tech=L[0].nom;$("#tech").innerHTML=L.map(t=>`<option${t.nom===tech?" selected":""}>${esc(t.nom)}</option>`).join("")}
