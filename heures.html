@@ -416,8 +416,8 @@ function fromOrganilog(j){
   const withData=new Set(out.map(e=>e.tech));
   const prev={};TECHS.forEach(t=>prev[t.org||t.nom]=t);
   const techs=users.filter(u=>String(u.is_actif)!=="0").map(u=>{const nom=uname[String(u.id)],p=prev[String(u.id)]||prev[nom]||{};
-    return {nom,org:String(u.id),typeSet:!!p.typeSet,type:p.typeSet?(p.type||"tech"):HORS_DEF.test(nom||"")?"hors":(p.type||"tech"),mineur:!!p.mineur,soldeInit:Number(p.soldeInit)||0,contrat:Number(u.week_working_hours)>0?Math.round(Number(u.week_working_hours)):(p.contrat||35),equipe:u.team_title||"",suivi:withData.has(nom)||!/bureau/i.test(u.team_title||"")}})
-    .filter(t=>t.suivi);
+    return {nom,org:String(u.id),typeSet:!!p.typeSet,type:p.typeSet?(p.type||"tech"):HORS_DEF.test(nom||"")?"hors":(p.type||"tech"),mineur:!!p.mineur,soldeInit:Number(p.soldeInit)||0,contrat:p.typeSet&&Number(p.contrat)>0?Number(p.contrat):Number(u.week_working_hours)>0?Math.round(Number(u.week_working_hours)):(p.contrat||35),equipe:u.team_title||"",suivi:withData.has(nom)||!/bureau/i.test(u.team_title||"")}})
+    .filter(t=>t.suivi&&!(R.exclus||[]).includes(t.org));
   return {data:out,techs,skip,from:j.date_from||"",to:j.date_to||"",n:inter.length};
 }
 function applyImport(j,save){
@@ -437,7 +437,7 @@ const norm=x=>String(x||"").normalize("NFD").replace(/[\u0300-\u036f]/g,"").repl
 function aliasOf(code){const a=(R.alias||{})[code];return Array.isArray(a)?a:[]}
 function codeOf(c){const n=norm(c);if(!n)return undefined;const hit=v=>{const m=norm(v);return !!m&&(n===m||n.startsWith(m+" "))};return CODES.find(x=>hit(x.code)||aliasOf(x.code).some(hit))}
 /* clients vus dans les données chargées et non reconnus comme code : pour la table de correspondance */
-const SUSPECT=/^(zzz|aaa|xxx|_|\*|-)|depot|dépôt|trajet|route|repas|panier|resto|restaurant|conge|congé|cp\b|ecole|école|cfa|astreinte|permanence|fournisseur|atelier|recup|récup|maladie|arret|arrêt|absence|pause|formation|bureau|gestion|interne/i;
+const SUSPECT=/^(zzz|aaa|xxx|_|\*|-|\d+ )|deplacement|depot|dépôt|trajet|route|repas|panier|resto|restaurant|conge|congé|cp\b|ecole|école|cfa|astreinte|permanence|fournisseur|atelier|recup|récup|maladie|arret|arrêt|absence|pause|formation|bureau|gestion|interne/i;
 function clientsVus(){const m={};DATA.forEach(e=>{const c=String(e.client||"").trim();if(!c||codeOf(c))return;const d=Math.max(0,toM(e.fin)-toM(e.deb));const o=m[c]=m[c]||{n:0,min:0,techs:new Set()};o.n++;o.min+=d;if(e.tech)o.techs.add(e.tech)});
   return Object.entries(m).map(([c,o])=>({c,n:o.n,min:o.min,nt:o.techs.size,sus:SUSPECT.test(norm(c))})).sort((a,b)=>(b.sus-a.sus)||(b.n-a.n))}
 function ov(a0,a1,b0,b1){return Math.max(0,Math.min(a1,b1)-Math.max(a0,b0))}
@@ -694,6 +694,7 @@ function techsView(){
   return `<div class="note">La liste des techniciens et apprentis suivis. L'identifiant Organilog sert à relier chaque personne à ses interventions ; il se trouve sur sa fiche utilisateur dans Organilog. Le solde de départ reprend les heures sup. que chacun avait déjà avant le début du suivi.</div>
   <div class="panel"><h3>Techniciens et apprentis</h3><div class="tblwrap"><table class="edit"><thead><tr><th>Nom</th><th>Identifiant Organilog</th><th>Statut</th><th>Contrat (h / semaine)</th><th>Solde HS au début du suivi (h)</th><th>Apprenti mineur</th><th></th></tr></thead><tbody id="t-body">${TECHS.map(techRow).join("")}</tbody></table></div>
   <div style="margin-top:12px;display:flex;gap:8px;flex-wrap:wrap"><button class="btn" type="button" id="t-add">+ Ajouter une personne</button><span class="spacer"></span><button class="btn" type="button" id="t-reset">Liste d'exemple</button><button class="btn pdf" type="button" id="t-save">Enregistrer</button></div>
+  ${(R.exclus||[]).length?`<p class="hint">Retiré(e)s pour de bon, même s'ils restent actifs dans Organilog : ${(R.exclus||[]).map(o=>`<b>${esc((R.exclusNom||{})[o]||("n° "+o))}</b> <button class="btn" type="button" data-unex="${esc(o)}" style="padding:2px 8px;font-size:11px">Remettre</button>`).join(" · ")}</p>`:""}
   <p class="hint"><b>Hors suivi</b> (Dimitri, Karim, Alexis, Magali…) : la personne reste dans la liste mais sort du récap équipe, des stats et des PDF ; ses interventions comptent « en plus ». Apprentis : le temps passé à l'école ou au CFA se saisit dans Organilog avec le client <span class="codes">ZZZ École</span> et compte comme temps de travail. Pour un apprenti mineur, la page signale les journées de plus de 8 h, les semaines de plus de 35 h, le travail entre 22 h et 6 h et le dimanche. Ces seuils reprennent les règles générales pour les mineurs ; vérifiez les dérogations éventuelles avec votre convention.</p></div>`;
 }
 function techRow(t){if(isHors(t))t={...t,type:"hors"};return `<tr><td><input type="text" data-f="nom" value="${esc(t.nom)}" placeholder="Prénom Nom" aria-label="Nom"></td><td><input type="text" data-f="org" value="${esc(t.org||"")}" placeholder="ex. U-101" aria-label="Identifiant Organilog" class="codes"></td>
@@ -917,8 +918,11 @@ function render(){
     body.addEventListener("click",e=>{if(e.target.closest("[data-del]"))e.target.closest("tr").remove()});
     $("#t-save").addEventListener("click",()=>{const l=[...body.querySelectorAll("tr")].map(tr=>{const g=f=>tr.querySelector(`[data-f="${f}"]`);return {nom:g("nom").value.trim(),org:g("org").value.trim(),type:g("type").value,typeSet:true,contrat:+g("contrat").value,soldeInit:+g("solde").value||0,mineur:g("type").value==="apprenti"&&g("mineur").checked}}).filter(t=>t.nom);
       if(!l.length){toast("Ajoutez au moins une personne",true);return}
-      TECHS=l;persist("techs",l);fillTech();toast("Liste enregistrée");render()});
+      const gone=TECHS.filter(t=>t.org&&!l.some(x=>x.org===t.org)).map(t=>t.org),back=l.map(x=>x.org);
+      if(gone.length||(R.exclus||[]).some(o=>back.includes(o))){const nm={...(R.exclusNom||{})};TECHS.forEach(t=>{if(gone.includes(t.org))nm[t.org]=t.nom});R={...R,exclus:[...new Set((R.exclus||[]).filter(o=>!back.includes(o)).concat(gone))],exclusNom:nm};persist("regles",R)}
+      TECHS=l;persist("techs",l);fillTech();toast(gone.length?"Liste enregistrée · "+gone.length+" personne(s) retirée(s) pour de bon":"Liste enregistrée");render()});
     $("#t-reset").addEventListener("click",()=>{TECHS=DEF_TECHS.map(t=>({...t}));persist("techs",null);fillTech();render()});
+    document.querySelectorAll("[data-unex]").forEach(b=>b.addEventListener("click",()=>{R={...R,exclus:(R.exclus||[]).filter(o=>o!==b.dataset.unex)};persist("regles",R);toast("Remis dans la liste au prochain Actualiser");render()}));
   }
   if(tab==="regles"){
     const setAl=(code,list)=>{R={...R,alias:{...(R.alias||{}),[code]:list}};persist("regles",R);render()};
