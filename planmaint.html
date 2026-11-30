@@ -263,7 +263,7 @@ async function sync(){if(busy)return;busy=true;$("#refresh").disabled=true;
     C.ivs={};fresh.forEach(i=>{const cat=(C.cats[i.id]||[])[0],isM=i.soc==="chassaing"?!!catCh&&cat===catCh:cat===CFG.catMaint;
       if(i.k||isM)C.ivs[i.id]={id:i.id,n:i.n,c:i.c,u:i.u,k:i.k,f:i.f,pd:i.pd,dd:i.dd,h:i.h,com:(i.com||i.pc||"").slice(0,200),m:isM?1:0,soc:i.soc}});
     Object.keys(C.cats).forEach(id=>{if(!seen.has(id))delete C.cats[id]});
-    const nc=[...new Set(CT.map(c=>c.c).concat(Object.values(C.ivs).map(i=>i.c)).concat(R.rec.map(r=>r.c)).concat((R.ctm||[]).map(r=>r.c)).concat((R.cart||[]).map(r=>r.c)))].filter(c=>c&&!C.cli[c]);
+    const nc=[...new Set(CT.map(c=>c.c).concat(Object.values(C.ivs).map(i=>i.c)).concat(R.rec.map(r=>r.c)).concat((R.ctm||[]).map(r=>r.c)).concat((R.cart||[]).map(r=>r.c)))].filter(c=>c&&!c.startsWith("x")&&!C.cli[c]);
     const na=nc.filter(c=>!c.startsWith("ch")),nh=nc.filter(c=>c.startsWith("ch")).map(c=>c.slice(2));
     for(let i=0;i<na.length;i+=300){const r=await relais("sav=cli&ids="+na.slice(i,i+300).join(","));Object.assign(C.cli,r.clients)}
     if(!CHERR)for(let i=0;i<nh.length;i+=300){const r=await relais("sav=cli&soc=chassaing&ids="+nh.slice(i,i+300).join(","));Object.entries(r.clients||{}).forEach(([id,v])=>C.cli["ch"+id]=v)}
@@ -358,7 +358,10 @@ function findCli(v,el,soc){if(el&&el.dataset.cid&&v===el.dataset.lab){const c=C.
 function cliErr(v,soc){soc=soc==="chassaing"?"chassaing":"artik";const L=(ALLC||{})[soc]||[],q=nrm(v);
   if(!q)return "Tape le nom du client puis choisis-le dans la liste.";
   if(CLIERR[soc]||!L.length)return "La liste des clients "+(soc==="chassaing"?"Chassaing":"Artik")+" n'a pas pu être lue"+(CLIERR[soc]?" ("+CLIERR[soc]+")":"")+". Recharge la page puis réessaie.";
-  const n=L.filter(c=>nrm(cliLab(c)).includes(q)).length;return n>1?n+" clients correspondent à « "+v.trim()+" » : choisis le bon dans la liste.":"Aucun client "+(soc==="chassaing"?"Chassaing":"Artik")+" ne correspond à « "+v.trim()+" ». Vérifie la structure choisie (Artik / Chassaing).";}
+  const n=L.filter(c=>nrm(cliLab(c)).includes(q)).length;
+  if(n>1)return n+" clients correspondent à « "+v.trim()+" » : choisis le bon dans la liste.";
+  const near=L.filter(c=>q.split(" ").filter(w=>w.length>=3).some(w=>nrm(c.t).includes(w))).slice(0,4).map(c=>cliLab(c));
+  return "« "+v.trim()+" » n'est pas dans les "+L.length+" clients "+(soc==="chassaing"?"Chassaing":"Artik")+" lus dans Organilog."+(near.length?" Proches : "+near.join(" ; ")+".":"")+" Vérifie la structure (Artik / Chassaing).";}
 async function addCt(c0){toast("Liste des clients…");const L=await clients();$("#toast").hidden=true;const t=today();
   sheet(`<h2>📄 Nouveau contrat signé</h2><div class="fg">${socPick("k-s","artik")}<label class="fl w">Client<input id="k-c" list="clis" placeholder="Tape le nom du client" autocomplete="off"><datalist id="clis">${L.map(c=>`<option value="${esc(cliLab(c))}">`).join("")}</datalist></label>
    ${metPick("k-met",[],1)}<label class="fl">Intitulé<input id="k-t" value="Contrat de maintenance"></label><label class="fl">Réf. du contrat (facultatif)<input id="k-r" placeholder="CT-2026-012"></label>
@@ -484,7 +487,7 @@ function vCart(){const t=today(),end=addM(t,12),mo=cMO(),moE=mo.taux*mo.h;
   <div class="gw"><table class="ctab"><thead><tr><th>Produit</th><th>Prix d'achat HT</th><th>Prix de vente HT</th><th>Marge</th></tr></thead><tbody>
    ${[...new Set(cartRows().flatMap(x=>x.four?(x.prods||[]).map(p=>p.n):[]).concat(Object.keys(R.cprod||{})))].sort().map(k=>{const p=cProdP(k),a=num(p.achat),v=num(p.vente);return `<tr><td>${esc(k)}</td><td><input class="cin" data-pp="${esc(k)}" data-f="achat" inputmode="decimal" value="${a===""?"":String(a).replace(".",",")}" placeholder="€"></td><td><input class="cin" data-pp="${esc(k)}" data-f="vente" inputmode="decimal" value="${v===""?"":String(v).replace(".",",")}" placeholder="€"></td><td>${a!==""&&v!==""?eur(v-a):"–"}</td></tr>`}).join("")||`<tr><td colspan="4" class="note">Coche « C'est un four » sur une cartouche et choisis les produits : ils apparaissent ici.</td></tr>`}</tbody></table></div>`;
   $("#cq").oninput=e=>{CQ=e.target.value;const p=e.target.selectionStart;vCart();const n=$("#cq");n.focus();n.setSelectionRange(p,p)}}
-async function cartSheet(x){const isNew=!x;x=x||{soc:"artik",marque:"Brita",mois:12,pose:today()};const L=await clients(socOf(x)).catch(e=>{CLIERR[socOf(x)]=e.message;return []});
+async function cartSheet(x){const isNew=!x;x=x||{soc:"artik",marque:"Brita",mois:12,pose:today()};cartSheet.miss="";const L=await clients(socOf(x)).catch(e=>{CLIERR[socOf(x)]=e.message;return []});
   sheet(`<h2>💧 ${isNew?"Nouvelle cartouche":"Modifier la cartouche"}</h2><div class="fg">${isNew?socPick("c-s",socOf(x)):`<p class="note w">${socOf(x)==="chassaing"?"Chassaing":"Artik"} · ${esc(x.cn||cliN(x.c))}</p>`}
    ${isNew?`<label class="fl w">Client *<input id="c-c" list="cclis" placeholder="Tape le nom du client" autocomplete="off"><datalist id="cclis">${L.map(c=>`<option value="${esc(cliLab(c))}">`).join("")}</datalist></label>`:""}
    <label class="fl w">Appareil / emplacement<input id="c-a" value="${esc(x.app||"")}" placeholder="ex. Four mixte Rational cuisine, machine à café bar"></label>
@@ -498,7 +501,9 @@ async function cartSheet(x){const isNew=!x;x=x||{soc:"artik",marque:"Brita",mois
    <label class="fl w">Note<input id="c-n" value="${esc(x.note||"")}" placeholder="débit, dureté de l'eau, accès…"></label></div>
    ${!isNew&&(x.h||[]).length?`<p class="note">Changements précédents : ${x.h.slice(-6).reverse().map(fd).join(", ")}</p>`:""}
    ${!isNew?`<p style="margin-top:10px"><button class="btn sm" type="button" data-coff="${x.id}">Ne plus suivre (cartouche déposée)</button></p>`:""}`,
-  ()=>{let c=null,soc=socOf(x);if(isNew){soc=socRead("c-s");c=findCli($("#c-c").value,$("#c-c"),soc);if(!c)return cliErr($("#c-c").value,soc)}
+  ()=>{let c=null,soc=socOf(x);if(isNew){soc=socRead("c-s");const typed=$("#c-c").value.trim();c=findCli(typed,$("#c-c"),soc);
+      if(!c){if(typed&&cartSheet.miss===soc+"|"+nrm(typed)){c={id:"x"+Date.now().toString(36),t:typed,v:""}}
+        else{cartSheet.miss=soc+"|"+nrm(typed);return cliErr(typed,soc)+(typed?" Pour l'ajouter quand même sous ce nom, clique encore sur Enregistrer.":"")}}}
     const mod=$("#c-md").value.trim();if(!mod)return "Indique le modèle de la cartouche.";if(!$("#c-p").value)return "Indique la date de pose.";
     const v={app:$("#c-a").value.trim(),marque:$("#c-m").value,mod,pose:$("#c-p").value,mois:+$("#c-f").value,note:$("#c-n").value.trim(),four:$("#c-four").checked,prods:[...document.querySelectorAll("#c-pr .c-pn")].map((el,i)=>({n:el.value.trim(),q:num(document.querySelectorAll("#c-pr .c-pq")[i].value)||1})).filter(p=>p.n)};
     if(v.four){R.cprod=R.cprod||{};v.prods.forEach(p=>{if(!R.cprod[p.n])R.cprod[p.n]={}})}
