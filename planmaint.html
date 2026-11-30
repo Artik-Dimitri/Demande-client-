@@ -240,30 +240,43 @@ let tR;function saveR(){clearTimeout(tR);tR=setTimeout(()=>put("reglages",R).cat
 function log(q){R.h=(R.h||[]).slice(-300);R.h.push({t:nowS(),w:ME,q})}
 
 /* ---------- lecture Organilog ---------- */
+/* lit une société : contrats + interventions de maintenance. Chassaing : identifiants préfixés « ch » pour ne jamais se mélanger avec Artik */
+let CHERR="";
+async function readSoc(soc,t,start,end,fresh,seen){const ch=soc==="chassaing",P=ch?"ch":"",Q=ch?"&soc=chassaing":"",tag=ch?" Chassaing":"";
+  setSync("Contrats"+tag+"…");const ct=(await relais("sav=contrats"+Q)).ct.map(c=>ch?Object.assign({},c,{id:P+c.id,c:P+c.c,soc}):c);
+  let first=true;const mine=[];
+  for(let f=start;f<=end;f=addD(f,46)){const to=addD(f,45)>end?end:addD(f,45);setSync("Interventions"+tag+" "+fd(f).replace(/ \d{4}$/,"")+"…");
+    const r=await relais("sav=list&from="+f+"&to="+to+(first?"&users=1":"")+Q);first=false;if(r.users)r.users.forEach(u=>C.users[P+u.id]=u.n);
+    r.iv.forEach(i=>{const x=ch?Object.assign({},i,{id:P+i.id,c:P+i.c,u:i.u?P+i.u:"",k:i.k?P+i.k:"",soc}):i;if(!seen.has(x.id)){seen.add(x.id);fresh.push(x);mine.push(x)}})}
+  /* catégories : Artik seulement pour les interventions hors contrat ; Chassaing pour toutes (sert à trouver sa catégorie « Maintenance ») */
+  const need=mine.filter(i=>(ch||!i.k)&&!C.cats[i.id]).map(i=>i.id.slice(P.length));
+  for(let i=0;i<need.length;i+=300){setSync("Catégories"+tag+"… "+Math.min(i+300,need.length)+"/"+need.length);const r=await relais("sav=cat&ids="+need.slice(i,i+300).join(",")+Q);Object.entries(r.cats||{}).forEach(([id,v])=>C.cats[P+id]=v)}
+  return ct}
 async function sync(){if(busy)return;busy=true;$("#refresh").disabled=true;
   try{const o=await pull();if(o.reglages)R=Object.assign({ct:{},ctm:[],rec:[],ign:[],h:[]},o.reglages);["cats","cli","users","ivs"].forEach(k=>{if(o["cache/"+k])C[k]=o["cache/"+k]});
     render();
-    setSync("Contrats…");CT=(await relais("sav=contrats")).ct;
-    const t=today(),start=addM(t.slice(0,8)+"01",-13),end=addM(t,12);const seen=new Set(),fresh=[];let first=true;
-    for(let f=start;f<=end;f=addD(f,46)){const to=addD(f,45)>end?end:addD(f,45);setSync("Interventions "+fd(f).replace(/ \d{4}$/,"")+"…");
-      const r=await relais("sav=list&from="+f+"&to="+to+(first?"&users=1":""));first=false;if(r.users){C.users={};r.users.forEach(u=>C.users[u.id]=u.n)}r.iv.forEach(i=>{if(!seen.has(i.id)){seen.add(i.id);fresh.push(i)}})}
-    const need=fresh.filter(i=>!i.k&&!C.cats[i.id]).map(i=>i.id);
-    for(let i=0;i<need.length;i+=300){setSync("Catégories… "+Math.min(i+300,need.length)+"/"+need.length);const r=await relais("sav=cat&ids="+need.slice(i,i+300).join(","));Object.assign(C.cats,r.cats)}
-    C.ivs={};fresh.forEach(i=>{const cat=(C.cats[i.id]||[])[0];if(i.k||cat===CFG.catMaint)C.ivs[i.id]={id:i.id,n:i.n,c:i.c,u:i.u,k:i.k,f:i.f,pd:i.pd,dd:i.dd,h:i.h,com:(i.com||i.pc||"").slice(0,200),m:cat===CFG.catMaint?1:0}});
+    const t=today(),start=addM(t.slice(0,8)+"01",-13),end=addM(t,12);const seen=new Set(),fresh=[];C.users={};
+    CT=await readSoc("artik",t,start,end,fresh,seen);
+    CHERR="";try{CT=CT.concat(await readSoc("chassaing",t,start,end,fresh,seen))}catch(e){if(e.message==="redirect")throw e;CHERR=e.message;console.warn("Chassaing",e)}
+    /* catégorie « Maintenance » de Chassaing : réglée à la main, sinon la plus fréquente des interventions liées à un contrat */
+    let catCh=R.catMaintCh||"";if(!catCh){const n={};fresh.filter(i=>i.soc==="chassaing"&&i.k).forEach(i=>{const c=(C.cats[i.id]||[])[0];if(c&&c!=="0")n[c]=(n[c]||0)+1});catCh=(Object.entries(n).sort((a,b)=>b[1]-a[1])[0]||[])[0]||""}
+    C.ivs={};fresh.forEach(i=>{const cat=(C.cats[i.id]||[])[0],isM=i.soc==="chassaing"?!!catCh&&cat===catCh:cat===CFG.catMaint;
+      if(i.k||isM)C.ivs[i.id]={id:i.id,n:i.n,c:i.c,u:i.u,k:i.k,f:i.f,pd:i.pd,dd:i.dd,h:i.h,com:(i.com||i.pc||"").slice(0,200),m:isM?1:0,soc:i.soc}});
     Object.keys(C.cats).forEach(id=>{if(!seen.has(id))delete C.cats[id]});
-    const nc=[...new Set(CT.map(c=>c.c).concat(Object.values(C.ivs).map(i=>i.c)).concat(R.rec.map(r=>r.c)).concat((R.ctm||[]).map(r=>r.c)))].filter(c=>c&&!C.cli[c]);
-    for(let i=0;i<nc.length;i+=300){const r=await relais("sav=cli&ids="+nc.slice(i,i+300).join(","));Object.assign(C.cli,r.clients)}
+    const nc=[...new Set(CT.map(c=>c.c).concat(Object.values(C.ivs).map(i=>i.c)).concat(R.rec.map(r=>r.c)).concat((R.ctm||[]).map(r=>r.c)).concat((R.cart||[]).map(r=>r.c)))].filter(c=>c&&!C.cli[c]);
+    const na=nc.filter(c=>!c.startsWith("ch")),nh=nc.filter(c=>c.startsWith("ch")).map(c=>c.slice(2));
+    for(let i=0;i<na.length;i+=300){const r=await relais("sav=cli&ids="+na.slice(i,i+300).join(","));Object.assign(C.cli,r.clients)}
+    if(!CHERR)for(let i=0;i<nh.length;i+=300){const r=await relais("sav=cli&soc=chassaing&ids="+nh.slice(i,i+300).join(","));Object.entries(r.clients||{}).forEach(([id,v])=>C.cli["ch"+id]=v)}
     for(const k of ["cats","cli","users","ivs"]){try{await put("cache/"+k,C[k])}catch(e){if(e.message==="redirect")return}}
-    setSync("Organilog lu à "+nowS().slice(11));render();
+    setSync("Organilog lu à "+nowS().slice(11)+(CHERR?" · Chassaing illisible : "+CHERR:""),!!CHERR);render();
   }catch(e){if(e.message!=="redirect"){setSync("Organilog : "+e.message,true);console.error(e)}}
   finally{busy=false;$("#refresh").disabled=false}}
-
 /* ---------- calcul des échéances ---------- */
 const cliN=c=>(C.cli[c]||{}).t||"Client n° "+c,cliV=c=>(C.cli[c]||{}).v||"";
 const techN=u=>C.users[u]||"";
 const dOf=x=>x.dd||x.pd||"";
 function lines(){const t=today(),L=[];
-  CT.filter(c=>!c.clos&&!(R.hide||{})[c.id]&&(!c.au||c.au==="0000-00-00"||c.au>=addM(t,-1))).forEach(c=>{const s=R.ct[c.id]||{};L.push({key:"c"+c.id,ct:c,c:c.c,t:c.t||"Contrat n° "+c.n,freq:+s.freq||1,mois:s.mois||[],duree:+s.duree||(+c.min?Math.round(+c.min/6)/10:0),tech:s.tech||"",note:s.note||"",met:s.met||[]})});
+  CT.filter(c=>!c.clos&&!(R.hide||{})[c.id]&&(!c.au||c.au==="0000-00-00"||c.au>=addM(t,-1))).forEach(c=>{const s=R.ct[c.id]||{};L.push({soc:c.soc,key:"c"+c.id,ct:c,c:c.c,t:c.t||"Contrat n° "+c.n,freq:+s.freq||1,mois:s.mois||[],duree:+s.duree||(+c.min?Math.round(+c.min/6)/10:0),tech:s.tech||"",note:s.note||"",met:s.met||[]})});
   (R.ctm||[]).filter(m=>!m.clos&&(!m.au||m.au>=addM(t,-1))).forEach(m=>L.push({soc:m.soc,key:"m"+m.id,ct:{id:"m"+m.id,n:m.ref||"—",c:m.c,t:m.t||"Contrat de maintenance",du:m.du||"",au:m.au||"",budget:m.montant||"",manual:true},m,c:m.c,t:m.t||"Contrat de maintenance",freq:+m.freq||1,mois:m.mois||[],duree:+m.duree||0,tech:m.tech||"",note:m.note||"",met:m.met||[]}));
   R.rec.filter(r=>!r.off).forEach(r=>L.push({soc:r.soc,key:"r"+r.id,rec:r,c:r.c,t:r.t||"Maintenance",freq:+r.freq||1,mois:r.mois||[],duree:+r.duree||0,tech:r.tech||"",note:r.note||"",met:r.met||[]}));
   L.forEach(l=>{l.H=Object.values(C.ivs).filter(i=>i.c===l.c&&(l.ct&&!l.ct.manual?(i.k===l.ct.id||(!i.k&&i.m)):(i.m||(l.ct&&i.k)))).sort((a,b)=>dOf(a).localeCompare(dOf(b)));slots(l)});
@@ -328,7 +341,7 @@ function vCt(){const t=today(),ln=lines();
   <div class="list">${all.map(c=>{const key=c.manual?c.id:"c"+c.id,l=ln.find(x=>x.key===key),fin=c.au&&c.au!=="0000-00-00"?days(t,c.au):null,done=l?l.H.filter(i=>i.f&&(!c.du||dOf(i)>=c.du)).length:0;
    const cm=c.org?((R.ct||{})[c.id]||{}).met:c.met;
    return `<div class="row${!c.clos&&(cm||[]).length>1?" mg":""}" style="--c:${c.clos?"var(--muted)":metC(cm)};--mg:${metG(cm)}"><div><div class="t">${esc(cliN(c.c))} · <span style="font-weight:500">${esc(c.t||"Contrat")}</span></div>
-   <div class="m">${socTag(c.manual?(R.ctm||[]).find(z=>"m"+z.id===c.id):null)}${metTags(cm)}${c.org?`<span class="tag" style="--c:var(--ink)">Organilog</span>`:""}${c.n&&c.n!=="—"?`<span>réf. ${esc(c.n)}</span>`:""}<span>${c.du?fd(c.du):"début ?"} → ${c.au&&c.au!=="0000-00-00"?fd(c.au):"sans fin"}</span>${+c.budget?`<span>${(+c.budget).toLocaleString("fr-FR")} € HT</span>`:""}<span>${l?l.freq:1} passage(s)/an · ${done} fait(s)</span></div></div>
+   <div class="m">${socTag(c.manual?(R.ctm||[]).find(z=>"m"+z.id===c.id):c)}${metTags(cm)}${c.org?`<span class="tag" style="--c:var(--ink)">Organilog${c.soc==="chassaing"?" Chassaing":""}</span>`:""}${c.n&&c.n!=="—"?`<span>réf. ${esc(c.n)}</span>`:""}<span>${c.du?fd(c.du):"début ?"} → ${c.au&&c.au!=="0000-00-00"?fd(c.au):"sans fin"}</span>${+c.budget?`<span>${(+c.budget).toLocaleString("fr-FR")} € HT</span>`:""}<span>${l?l.freq:1} passage(s)/an · ${done} fait(s)</span></div></div>
    <div style="display:flex;gap:6px;align-items:center;flex-wrap:wrap">${c.org&&(R.hide||{})[c.id]?`<span class="pill s-fin">Non suivi</span>`:c.clos?`<span class="pill s-fin">Clos</span>`:fin!=null&&fin<0?`<span class="pill s-late">Terminé · à renouveler</span>`:fin!=null&&fin<=60?`<span class="pill s-late">Fin dans ${fin} j</span>`:`<span class="pill s-fait">Actif</span>`}${l?`<button class="btn sm" type="button" data-line="${l.key}">Réglages</button>`:c.manual?`<button class="btn sm" type="button" data-reopen="${esc(c.id)}">Rouvrir</button>`:""}${c.org&&!(R.hide||{})[c.id]?`<button class="btn sm" type="button" data-hide="${esc(c.id)}">🗑️ Retirer</button>`:""}${c.org&&(R.hide||{})[c.id]?`<button class="btn sm" type="button" data-unhide="${esc(c.id)}">Suivre à nouveau</button>`:""}${c.manual?`<button class="btn sm" type="button" data-del="${esc(c.id)}">Supprimer</button>`:""}</div></div>`}).join("")||`<p class="note">Aucun contrat pour l'instant : ajoute le premier.</p>`}</div>`}
 const CLIERR={};async function clients(soc){soc=soc==="chassaing"?"chassaing":"artik";ALLC=ALLC||{};if(ALLC[soc])return ALLC[soc];
   try{const r=await relais("clients=1"+(soc==="chassaing"?"&soc=chassaing":""));ALLC[soc]=r.clients.map(c=>({id:(soc==="chassaing"?"ch":"")+String(c.id),t:c.title,v:c.ville||""}))}
