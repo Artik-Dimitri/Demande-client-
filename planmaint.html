@@ -330,18 +330,29 @@ function vCt(){const t=today(),ln=lines();
    return `<div class="row${!c.clos&&(cm||[]).length>1?" mg":""}" style="--c:${c.clos?"var(--muted)":metC(cm)};--mg:${metG(cm)}"><div><div class="t">${esc(cliN(c.c))} · <span style="font-weight:500">${esc(c.t||"Contrat")}</span></div>
    <div class="m">${socTag(c.manual?(R.ctm||[]).find(z=>"m"+z.id===c.id):null)}${metTags(cm)}${c.org?`<span class="tag" style="--c:var(--ink)">Organilog</span>`:""}${c.n&&c.n!=="—"?`<span>réf. ${esc(c.n)}</span>`:""}<span>${c.du?fd(c.du):"début ?"} → ${c.au&&c.au!=="0000-00-00"?fd(c.au):"sans fin"}</span>${+c.budget?`<span>${(+c.budget).toLocaleString("fr-FR")} € HT</span>`:""}<span>${l?l.freq:1} passage(s)/an · ${done} fait(s)</span></div></div>
    <div style="display:flex;gap:6px;align-items:center;flex-wrap:wrap">${c.org&&(R.hide||{})[c.id]?`<span class="pill s-fin">Non suivi</span>`:c.clos?`<span class="pill s-fin">Clos</span>`:fin!=null&&fin<0?`<span class="pill s-late">Terminé · à renouveler</span>`:fin!=null&&fin<=60?`<span class="pill s-late">Fin dans ${fin} j</span>`:`<span class="pill s-fait">Actif</span>`}${l?`<button class="btn sm" type="button" data-line="${l.key}">Réglages</button>`:c.manual?`<button class="btn sm" type="button" data-reopen="${esc(c.id)}">Rouvrir</button>`:""}${c.org&&!(R.hide||{})[c.id]?`<button class="btn sm" type="button" data-hide="${esc(c.id)}">🗑️ Retirer</button>`:""}${c.org&&(R.hide||{})[c.id]?`<button class="btn sm" type="button" data-unhide="${esc(c.id)}">Suivre à nouveau</button>`:""}${c.manual?`<button class="btn sm" type="button" data-del="${esc(c.id)}">Supprimer</button>`:""}</div></div>`}).join("")||`<p class="note">Aucun contrat pour l'instant : ajoute le premier.</p>`}</div>`}
-async function clients(soc){soc=soc==="chassaing"?"chassaing":"artik";ALLC=ALLC||{};if(ALLC[soc])return ALLC[soc];
+const CLIERR={};async function clients(soc){soc=soc==="chassaing"?"chassaing":"artik";ALLC=ALLC||{};if(ALLC[soc])return ALLC[soc];
   try{const r=await relais("clients=1"+(soc==="chassaing"?"&soc=chassaing":""));ALLC[soc]=r.clients.map(c=>({id:(soc==="chassaing"?"ch":"")+String(c.id),t:c.title,v:c.ville||""}))}
-  catch(e){if(soc==="chassaing")throw e;ALLC[soc]=Object.entries(C.cli).filter(([id])=>!id.startsWith("ch")).map(([id,c])=>({id,t:c.t,v:c.v}))}return ALLC[soc]}
+  catch(e){CLIERR[soc]=e.message;if(soc==="chassaing")throw e;ALLC[soc]=Object.entries(C.cli).filter(([id])=>!id.startsWith("ch")).map(([id,c])=>({id,t:c.t,v:c.v}))}return ALLC[soc]}
 const cliLab=c=>c.t+(c.v?" · "+c.v:"");
-function findCli(v,el,soc){if(el&&el.dataset.cid&&v===el.dataset.lab){const c=C.cli[el.dataset.cid];if(c)return {id:el.dataset.cid,t:c.t,v:c.v}}v=v.trim().toLowerCase();const L=(ALLC||{})[soc==="chassaing"?"chassaing":"artik"]||[];return L.find(c=>cliLab(c).toLowerCase()===v)||L.find(c=>(c.t||"").toLowerCase()===v)}
+/* recherche tolérante : accents, majuscules, espaces en trop, nom seul ou bout de nom s'il ne désigne qu'un client */
+const nrm=x=>String(x||"").normalize("NFD").replace(/[\u0300-\u036f]/g,"").toLowerCase().replace(/[·•|]/g," ").replace(/\s+/g," ").trim();
+function findCli(v,el,soc){if(el&&el.dataset.cid&&v===el.dataset.lab){const c=C.cli[el.dataset.cid];if(c)return {id:el.dataset.cid,t:c.t,v:c.v}}
+  const q=nrm(v);if(!q)return null;const L=(ALLC||{})[soc==="chassaing"?"chassaing":"artik"]||[];
+  const ex=L.find(c=>nrm(cliLab(c))===q)||L.find(c=>nrm(c.t)===q);if(ex)return ex;
+  const part=L.filter(c=>nrm(cliLab(c)).includes(q));if(part.length===1&&q.length>=3)return part[0];
+  const st=L.filter(c=>nrm(c.t).startsWith(q));return st.length===1?st[0]:null}
+/* message clair quand le client n'est pas trouvé */
+function cliErr(v,soc){soc=soc==="chassaing"?"chassaing":"artik";const L=(ALLC||{})[soc]||[],q=nrm(v);
+  if(!q)return "Tape le nom du client puis choisis-le dans la liste.";
+  if(CLIERR[soc]||!L.length)return "La liste des clients "+(soc==="chassaing"?"Chassaing":"Artik")+" n'a pas pu être lue"+(CLIERR[soc]?" ("+CLIERR[soc]+")":"")+". Recharge la page puis réessaie.";
+  const n=L.filter(c=>nrm(cliLab(c)).includes(q)).length;return n>1?n+" clients correspondent à « "+v.trim()+" » : choisis le bon dans la liste.":"Aucun client "+(soc==="chassaing"?"Chassaing":"Artik")+" ne correspond à « "+v.trim()+" ». Vérifie la structure choisie (Artik / Chassaing).";}
 async function addCt(c0){toast("Liste des clients…");const L=await clients();$("#toast").hidden=true;const t=today();
   sheet(`<h2>📄 Nouveau contrat signé</h2><div class="fg">${socPick("k-s","artik")}<label class="fl w">Client<input id="k-c" list="clis" placeholder="Tape le nom du client" autocomplete="off"><datalist id="clis">${L.map(c=>`<option value="${esc(cliLab(c))}">`).join("")}</datalist></label>
    ${metPick("k-met",[],1)}<label class="fl">Intitulé<input id="k-t" value="Contrat de maintenance"></label><label class="fl">Réf. du contrat (facultatif)<input id="k-r" placeholder="CT-2026-012"></label>
    <label class="fl">Signé / début le<input type="date" id="k-du" value="${t}"></label><label class="fl">Fin le<input type="date" id="k-au" value="${addM(t,12)}"></label>
    <label class="fl">Passages par an<select id="k-f">${[1,2,3,4,6,12].map(n=>`<option value="${n}">${n}×/an</option>`).join("")}</select></label><label class="fl">Montant annuel HT (€)<input id="k-m" inputmode="decimal"></label>
    <label class="fl">Durée d'un passage (h)<input id="k-d" inputmode="decimal" placeholder="ex. 3"></label></div><p class="note">Les mois souhaités, le tech habituel et la note se règlent ensuite avec « Réglages ».</p>`,
-  ()=>{const soc=socRead("k-s"),c=findCli($("#k-c").value,$("#k-c"),soc);if(!c)return "Choisis le client dans la liste.";if(!metRead("k-met").length)return "Choisis le type de contrat : froid, clim, cuisine ou boulangerie.";if(!$("#k-du").value)return "Indique la date de début.";if($("#k-au").value&&$("#k-au").value<=$("#k-du").value)return "La fin doit être après le début.";
+  ()=>{const soc=socRead("k-s"),c=findCli($("#k-c").value,$("#k-c"),soc);if(!c)return cliErr($("#k-c").value,soc);if(!metRead("k-met").length)return "Choisis le type de contrat : froid, clim, cuisine ou boulangerie.";if(!$("#k-du").value)return "Indique la date de début.";if($("#k-au").value&&$("#k-au").value<=$("#k-du").value)return "La fin doit être après le début.";
     if(!C.cli[c.id])C.cli[c.id]={t:c.t,v:c.v};
     (R.ctm=R.ctm||[]).push({id:Date.now().toString(36),c:c.id,t:$("#k-t").value.trim()||"Contrat de maintenance",ref:$("#k-r").value.trim(),du:$("#k-du").value,au:$("#k-au").value,freq:+$("#k-f").value,montant:parseFloat(($("#k-m").value||"").replace(",","."))||"",duree:parseFloat(($("#k-d").value||"").replace(",","."))||0,mois:[],met:metRead("k-met"),soc});
     R.rec.forEach(r=>{if(r.c===c.id&&!r.off)r.off=1});log("a ajouté le contrat de "+c.t);put("cache/cli",C.cli).catch(()=>{});toast("Contrat ajouté : il passe en tête du planning")});wireSoc("k-s","k-c");
@@ -392,7 +403,7 @@ function edit(key){const l=lines().find(x=>x.key===key);if(!l)return;const techs
 async function addRec(c0){toast("Liste des clients…");const L=await clients();$("#toast").hidden=true;
   sheet(`<h2>Suivre un client sans contrat</h2><div class="fg">${socPick("r-s","artik")}<label class="fl w">Client<input id="r-c" list="clis" placeholder="Tape le nom du client" autocomplete="off"><datalist id="clis">${L.map(c=>`<option value="${esc(cliLab(c))}">`).join("")}</datalist></label>
    ${metPick("r-met",[])}<label class="fl">Intitulé<input id="r-t" value="Maintenance annuelle"></label><label class="fl">Passages par an<select id="r-f">${[1,2,3,4,6,12].map(n=>`<option value="${n}">${n}×/an</option>`).join("")}</select></label></div>`,
-  ()=>{const soc=socRead("r-s"),c=findCli($("#r-c").value,$("#r-c"),soc);if(!c)return "Choisis un client dans la liste.";if(lines().some(l=>l.c===c.id))return "Ce client est déjà au planning.";if(!C.cli[c.id])C.cli[c.id]={t:c.t,v:c.v};
+  ()=>{const soc=socRead("r-s"),c=findCli($("#r-c").value,$("#r-c"),soc);if(!c)return cliErr($("#r-c").value,soc);if(lines().some(l=>l.c===c.id))return "Ce client est déjà au planning.";if(!C.cli[c.id])C.cli[c.id]={t:c.t,v:c.v};
     R.rec.push({id:Date.now().toString(36),c:c.id,t:$("#r-t").value.trim()||"Maintenance",freq:+$("#r-f").value,mois:[],duree:0,met:metRead("r-met"),soc});log("a ajouté "+c.t+" (sans contrat)");put("cache/cli",C.cli).catch(()=>{});toast("Ajouté au planning")});wireSoc("r-s","r-c");
   if(c0&&C.cli[c0]){const i=$("#r-c");i.value=cliLab(C.cli[c0]);i.dataset.cid=c0;i.dataset.lab=i.value}}
 /* ---------- structure (Artik / Chassaing) ---------- */
@@ -404,7 +415,7 @@ const socRead=id=>{const b=document.querySelector("#"+id+" [aria-pressed=true]")
 /* bascule de structure dans une fiche : recharge la liste des clients de la bonne société */
 function wireSoc(idSoc,idIn){const box=$("#"+idSoc);if(!box)return;box.onclick=async e=>{const b=e.target.closest("[data-sp]");if(!b)return;e.stopPropagation();
   box.querySelectorAll("[data-sp]").forEach(x=>x.setAttribute("aria-pressed",x===b));const i=$("#"+idIn);i.value="";delete i.dataset.cid;
-  const dl=$("#"+i.getAttribute("list"));dl.innerHTML="";i.placeholder="Chargement des clients…";try{const L=await clients(b.dataset.sp);dl.innerHTML=L.map(c=>`<option value="${esc(cliLab(c))}">`).join("");i.placeholder="Tape le nom du client"}catch(er){i.placeholder="Clients illisibles : "+er.message}}}
+  const dl=$("#"+i.getAttribute("list"));dl.innerHTML="";i.placeholder="Chargement des clients…";try{const L=await clients(b.dataset.sp);dl.innerHTML=L.map(c=>`<option value="${esc(cliLab(c))}">`).join("");i.placeholder="Tape le nom du client"}catch(er){CLIERR[b.dataset.sp]=er.message;i.placeholder="Clients illisibles : "+er.message}}}
 
 /* ---------- cartouches filtrantes ---------- */
 const CMODS={"Brita":["Purity C50","Purity C150","Purity C300","Purity C500","Purity C1100","Purity C Quell ST 150","Purity C Quell ST 300","Purity C Quell ST 500","Purity C Steam 300","Purity C Steam 500","Purity 450 Quell ST","Purity 600 Quell ST","Purity 1200 Quell ST","Purity 600 Steam","Purity 1200 Steam"],
@@ -460,7 +471,7 @@ function vCart(){const t=today(),end=addM(t,12),mo=cMO(),moE=mo.taux*mo.h;
   <div class="gw"><table class="ctab"><thead><tr><th>Produit</th><th>Prix d'achat HT</th><th>Prix de vente HT</th><th>Marge</th></tr></thead><tbody>
    ${[...new Set(cartRows().flatMap(x=>x.four?(x.prods||[]).map(p=>p.n):[]).concat(Object.keys(R.cprod||{})))].sort().map(k=>{const p=cProdP(k),a=num(p.achat),v=num(p.vente);return `<tr><td>${esc(k)}</td><td><input class="cin" data-pp="${esc(k)}" data-f="achat" inputmode="decimal" value="${a===""?"":String(a).replace(".",",")}" placeholder="€"></td><td><input class="cin" data-pp="${esc(k)}" data-f="vente" inputmode="decimal" value="${v===""?"":String(v).replace(".",",")}" placeholder="€"></td><td>${a!==""&&v!==""?eur(v-a):"–"}</td></tr>`}).join("")||`<tr><td colspan="4" class="note">Coche « C'est un four » sur une cartouche et choisis les produits : ils apparaissent ici.</td></tr>`}</tbody></table></div>`;
   $("#cq").oninput=e=>{CQ=e.target.value;const p=e.target.selectionStart;vCart();const n=$("#cq");n.focus();n.setSelectionRange(p,p)}}
-async function cartSheet(x){const isNew=!x;x=x||{soc:"artik",marque:"Brita",mois:12,pose:today()};const L=await clients(socOf(x)).catch(()=>[]);
+async function cartSheet(x){const isNew=!x;x=x||{soc:"artik",marque:"Brita",mois:12,pose:today()};const L=await clients(socOf(x)).catch(e=>{CLIERR[socOf(x)]=e.message;return []});
   sheet(`<h2>💧 ${isNew?"Nouvelle cartouche":"Modifier la cartouche"}</h2><div class="fg">${isNew?socPick("c-s",socOf(x)):`<p class="note w">${socOf(x)==="chassaing"?"Chassaing":"Artik"} · ${esc(x.cn||cliN(x.c))}</p>`}
    ${isNew?`<label class="fl w">Client *<input id="c-c" list="cclis" placeholder="Tape le nom du client" autocomplete="off"><datalist id="cclis">${L.map(c=>`<option value="${esc(cliLab(c))}">`).join("")}</datalist></label>`:""}
    <label class="fl w">Appareil / emplacement<input id="c-a" value="${esc(x.app||"")}" placeholder="ex. Four mixte Rational cuisine, machine à café bar"></label>
@@ -474,7 +485,7 @@ async function cartSheet(x){const isNew=!x;x=x||{soc:"artik",marque:"Brita",mois
    <label class="fl w">Note<input id="c-n" value="${esc(x.note||"")}" placeholder="débit, dureté de l'eau, accès…"></label></div>
    ${!isNew&&(x.h||[]).length?`<p class="note">Changements précédents : ${x.h.slice(-6).reverse().map(fd).join(", ")}</p>`:""}
    ${!isNew?`<p style="margin-top:10px"><button class="btn sm" type="button" data-coff="${x.id}">Ne plus suivre (cartouche déposée)</button></p>`:""}`,
-  ()=>{let c=null,soc=socOf(x);if(isNew){soc=socRead("c-s");c=findCli($("#c-c").value,$("#c-c"),soc);if(!c)return "Choisis le client dans la liste."}
+  ()=>{let c=null,soc=socOf(x);if(isNew){soc=socRead("c-s");c=findCli($("#c-c").value,$("#c-c"),soc);if(!c)return cliErr($("#c-c").value,soc)}
     const mod=$("#c-md").value.trim();if(!mod)return "Indique le modèle de la cartouche.";if(!$("#c-p").value)return "Indique la date de pose.";
     const v={app:$("#c-a").value.trim(),marque:$("#c-m").value,mod,pose:$("#c-p").value,mois:+$("#c-f").value,note:$("#c-n").value.trim(),four:$("#c-four").checked,prods:[...document.querySelectorAll("#c-pr .c-pn")].map((el,i)=>({n:el.value.trim(),q:num(document.querySelectorAll("#c-pr .c-pq")[i].value)||1})).filter(p=>p.n)};
     if(v.four){R.cprod=R.cprod||{};v.prods.forEach(p=>{if(!R.cprod[p.n])R.cprod[p.n]={}})}
