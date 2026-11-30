@@ -41,6 +41,11 @@ h1{font:700 40px/1 var(--fd);margin:2px 0 0}h2{font:700 24px/1.1 var(--fd);margi
 .ctab th{text-align:left;font-size:11px;text-transform:uppercase;letter-spacing:.04em;color:var(--muted);padding:8px 10px;border-bottom:1px solid var(--line);background:var(--soft)}
 .ctab td{padding:6px 10px;border-bottom:1px solid var(--line);font-variant-numeric:tabular-nums}
 .ctab tr.tot td{font-weight:700;border-bottom:0}
+.site{background:var(--surface);border:1px solid var(--line);border-left:4px solid var(--c);border-radius:10px;overflow:hidden}
+.site .sh{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:12px;align-items:center;padding:10px 12px;background:var(--soft)}
+.site .cr{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:12px;align-items:center;padding:8px 12px 8px 20px;border-top:1px solid var(--line)}
+@media (max-width:700px){.site .sh,.site .cr{grid-template-columns:1fr}}
+.gl{display:flex;gap:10px;align-items:flex-start;padding:8px 0;border-bottom:1px solid var(--line);color:var(--ink);font-size:13.5px}.gl input{margin-top:3px}
 .cin{font:inherit;width:96px;border:1px solid var(--line);border-radius:6px;padding:5px 7px;background:var(--surface);color:var(--ink)}
 .bar{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-bottom:10px}
 .bar input,.bar select{font:inherit;border:1px solid var(--line);background:var(--surface);color:var(--ink);border-radius:8px;padding:7px 10px;min-height:38px}
@@ -68,7 +73,7 @@ h1{font:700 40px/1 var(--fd);margin:2px 0 0}h2{font:700 24px/1.1 var(--fd);margi
 /* listes */
 .list{display:flex;flex-direction:column;gap:6px}
 .row{background:var(--surface);border:1px solid var(--line);border-left:4px solid var(--c);border-radius:10px;padding:10px 12px;display:grid;grid-template-columns:minmax(0,1fr) auto;gap:12px;align-items:center}
-.row .t{font-weight:700}.row .m{font-size:12.5px;color:var(--muted);display:flex;gap:6px 10px;flex-wrap:wrap;margin-top:2px}
+.row .t,.site .t{font-weight:700}.row .m,.site .m{font-size:12.5px;color:var(--muted);display:flex;gap:6px 10px;flex-wrap:wrap;margin-top:2px;align-items:center}
 .pill{font-size:12px;font-weight:700;border-radius:999px;padding:2px 9px;white-space:nowrap}
 .note{font-size:13px;color:var(--muted)}
 .idea{background:var(--surface);border:1px solid var(--line);border-left:4px solid var(--c);border-radius:10px;padding:10px 14px;margin-bottom:12px;font-size:13.5px}
@@ -452,6 +457,17 @@ let CS="",CQ="";const BCOL=m=>m==="BWT"?"var(--bleu)":m==="Unox"?"var(--bord)":m
 function cNext(x){const per=+x.mois||12;let d=x.pose?addM(x.pose,per):today();return d}
 function cDates(x,until){const per=+x.mois||12,out=[];let d=cNext(x),g=0;while(d<until&&g++<60){out.push(d);d=addM(d,per)}return out}
 function cartRows(){return (R.cart||[]).filter(x=>!x.off)}
+/* un site = un client d'une société : ses cartouches sont regroupées, chacune garde ses propres dates */
+const cGk=x=>socOf(x)+"|"+(x.c&&!String(x.c).startsWith("x")?x.c:"n:"+nrm(x.cn));
+function cGroups(L){const m=new Map();L.forEach(x=>{const k=cGk(x);if(!m.has(k))m.set(k,{k,L:[]});m.get(k).L.push(x)});
+  return [...m.values()].map(g=>(g.L.sort((a,b)=>cNext(a).localeCompare(cNext(b))),g)).sort((a,b)=>cNext(a.L[0]).localeCompare(cNext(b.L[0])))}
+/* changer plusieurs cartouches d'un site au même passage (on coche celles qui sont changées) */
+function cartGroupSheet(k){const G=cartRows().filter(x=>cGk(x)===k).sort((a,b)=>cNext(a).localeCompare(cNext(b)));if(!G.length)return;const t=today(),g0=G[0];
+  const pre=G.filter(x=>days(t,cNext(x))<=30);const sel=new Set((pre.length?pre:G).map(x=>x.id));
+  sheet(`<h2>✅ Changement de cartouches</h2><p class="note" style="margin-top:-4px">${esc(g0.cn||cliN(g0.c))}${g0.cv?" · "+esc(g0.cv):""} · coche celles changées pendant ce passage. Les autres gardent leur propre date.</p>
+   <div class="fg"><label class="fl">Changées le<input type="date" id="g-d" value="${t}"></label><div class="fl w" id="g-l">${G.map(x=>{const j=days(t,cNext(x));return `<label class="gl"><input type="checkbox" value="${x.id}"${sel.has(x.id)?" checked":""}><span><b>${esc(x.marque||"")} ${esc(x.mod||"")}</b>${x.app?" · "+esc(x.app):""}<br><small>posée le ${fd(x.pose)} · ${j<0?"en retard de "+(-j)+" j":"prévue dans "+j+" j"}</small></span></label>`}).join("")}</div></div>`,
+  ()=>{const d=$("#g-d").value,ids=[...document.querySelectorAll("#g-l input:checked")].map(i=>i.value);if(!d)return "Indique la date du changement.";if(!ids.length)return "Coche au moins une cartouche.";
+    G.filter(x=>ids.includes(x.id)).forEach(x=>{(x.h=x.h||[]).push(x.pose);x.pose=d});log("a changé "+ids.length+" cartouche(s) chez "+(g0.cn||""));toast(ids.length+" cartouche"+(ids.length>1?"s changées":" changée"))})}
 function vCart(){const t=today(),end=addM(t,12),mo=cMO(),moE=mo.taux*mo.h;
   const all=cartRows(),L=all.filter(x=>(!CS||socOf(x)===CS)&&(!CQ||[x.cn,x.cv,x.app,x.marque,x.mod].join(" ").toLowerCase().includes(CQ.toLowerCase()))).sort((a,b)=>cNext(a).localeCompare(cNext(b)));
   /* prévisionnel 12 mois */
@@ -468,10 +484,14 @@ function vCart(){const t=today(),end=addM(t,12),mo=cMO(),moE=mo.taux*mo.h;
   <div class="stats" style="margin-bottom:12px">${[["var(--late)",late,"en retard"],["var(--todo)",soon,"à changer sous 30 j"],["var(--bleu)",tot.n,"cartouches sur 12 mois"],["var(--ok)",eur(tot.ca),"prévus sur 12 mois HT"+(tot.np?" · "+tot.np+" sans prix cartouche":"")]].map(([c,v,l])=>`<div class="stat" style="--c:${c};cursor:default"><b>${v}</b><span>${esc(l)}</span></div>`).join("")}</div>
   <div class="bar"><button class="btn pri" type="button" id="cadd">+ Ajouter une cartouche</button><input type="search" id="cq" placeholder="Client, appareil, modèle…" value="${esc(CQ)}" aria-label="Rechercher">
    <span class="seg" role="group" aria-label="Structure">${[["","Toutes"]].concat(SOC).map(([k,n])=>`<button type="button" data-cs="${k}" aria-pressed="${k===CS}">${n}</button>`).join("")}</span></div>
-  <div class="list">${L.map(x=>{const [s,lab]=st(x),p=cPrix(x),pv=p.vente!==undefined&&p.vente!==""?+p.vente:null;return `<div class="row" style="--c:${BCOL(x.marque)}"><div><div class="t">${esc(x.cn||cliN(x.c))}${x.cv?` <span class="note">· ${esc(x.cv)}</span>`:""}</div>
-   <div class="m">${socTag(x)}<span class="tag" style="--c:${BCOL(x.marque)}">${esc(x.marque||"?")}</span><b>${esc(x.mod||"Modèle ?")}</b>${x.app?`<span>${esc(x.app)}</span>`:""}<span>posée le ${fd(x.pose)}</span><span>tous les ${x.mois||12} mois</span>
+  <div class="list">${cGroups(L).map(G=>{const g0=G.L[0],nx=cNext(G.L[0]),[gs,glab]=st(G.L[0]),due=G.L.filter(x=>days(t,cNext(x))<=30).length;
+   return `<div class="site" style="--c:${BCOL(g0.marque)}"><div class="sh"><div><div class="t">${esc(g0.cn||cliN(g0.c))}${g0.cv?` <span class="note">· ${esc(g0.cv)}</span>`:""}</div>
+    <div class="m">${socTag(g0)}<span>${G.L.length} cartouche${G.L.length>1?"s":""}</span>${G.L.length>1&&due>1?`<b>${due} à changer ensemble</b>`:""}</div></div>
+    <div style="display:flex;gap:6px;align-items:center;flex-wrap:wrap"><span class="pill s-${gs}">${G.L.length>1?"1re : ":""}${esc(glab)}</span>${G.L.length>1?`<button class="btn sm pri" type="button" data-cgrp="${esc(G.k)}">✅ Changer plusieurs…</button>`:""}<button class="btn sm" type="button" data-cplus="${esc(G.k)}">+ Cartouche</button></div></div>
+   ${G.L.map(x=>{const [s,lab]=st(x),p=cPrix(x),pv=p.vente!==undefined&&p.vente!==""?+p.vente:null;return `<div class="cr"><div>
+   <div class="m"><span class="tag" style="--c:${BCOL(x.marque)}">${esc(x.marque||"?")}</span><b>${esc(x.mod||"Modèle ?")}</b>${x.app?`<span>${esc(x.app)}</span>`:""}<span>posée le ${fd(x.pose)}</span><span>tous les ${x.mois||12} mois</span>
    <span>${pv!=null?eur(pv)+" + MO "+eur(moE)+" = <b>"+eur(pv+moE)+" HT</b>":"<b style='color:var(--late)'>prix cartouche à saisir</b> · MO "+eur(moE)}</span>${x.note?`<span>📝 ${esc(x.note)}</span>`:""}</div>${x.four&&(x.prods||[]).length?`<div class="m" style="margin-top:4px"><span class="tag" style="--c:var(--ocre)">🧴 À proposer</span>${x.prods.map(p=>`<span>${+p.q||1} × ${esc(p.n)}</span>`).join("")}${cProdTot(x)?`<b>${eur(cProdTot(x))} HT</b>`:""}</div>`:""}</div>
-   <div style="display:flex;gap:6px;align-items:center;flex-wrap:wrap"><span class="pill s-${s}">${esc(lab)}</span><button class="btn sm" type="button" data-crep="${x.id}">✅ Changée</button><button class="btn sm" type="button" data-cedit="${x.id}">Modifier</button></div></div>`}).join("")||`<p class="note">Aucune cartouche suivie${CS||CQ?" avec ce filtre":""}. Ajoute les cartouches posées chez tes clients avec leur modèle.</p>`}</div>
+   <div style="display:flex;gap:6px;align-items:center;flex-wrap:wrap"><span class="pill s-${s}">${esc(lab)}</span><button class="btn sm" type="button" data-crep="${x.id}">✅ Changée</button><button class="btn sm" type="button" data-cedit="${x.id}">Modifier</button></div></div>`}).join("")}</div>`}).join("")||`<p class="note">Aucune cartouche suivie${CS||CQ?" avec ce filtre":""}. Ajoute les cartouches posées chez tes clients avec leur modèle.</p>`}</div>
   ${Object.keys(toOrder).length?`<h2 style="margin-top:20px">📦 À commander pour les 60 prochains jours</h2><div class="list">${Object.entries(toOrder).sort((a,b)=>b[1]-a[1]).map(([k,n])=>`<div class="row" style="--c:var(--todo)"><div><div class="t">${n} × ${esc(k)}</div></div></div>`).join("")}</div>`:""}
   <h2 style="margin-top:20px">Prévisionnel sur 12 mois</h2>
   <div class="loadbars">${M.map(m=>`<div class="lb" title="${MOIS[+m.slice(5)-1]} : ${pm[m].n} cartouche(s) · ${eur(pm[m].ca)} HT"><b>${pm[m].n||""}</b>${pm[m].ca?`<u class="c" style="height:${pm[m].ca/mx*100}%"></u>`:""}${MOIS[+m.slice(5)-1]}</div>`).join("")}</div>
@@ -487,9 +507,9 @@ function vCart(){const t=today(),end=addM(t,12),mo=cMO(),moE=mo.taux*mo.h;
   <div class="gw"><table class="ctab"><thead><tr><th>Produit</th><th>Prix d'achat HT</th><th>Prix de vente HT</th><th>Marge</th></tr></thead><tbody>
    ${[...new Set(cartRows().flatMap(x=>x.four?(x.prods||[]).map(p=>p.n):[]).concat(Object.keys(R.cprod||{})))].sort().map(k=>{const p=cProdP(k),a=num(p.achat),v=num(p.vente);return `<tr><td>${esc(k)}</td><td><input class="cin" data-pp="${esc(k)}" data-f="achat" inputmode="decimal" value="${a===""?"":String(a).replace(".",",")}" placeholder="€"></td><td><input class="cin" data-pp="${esc(k)}" data-f="vente" inputmode="decimal" value="${v===""?"":String(v).replace(".",",")}" placeholder="€"></td><td>${a!==""&&v!==""?eur(v-a):"–"}</td></tr>`}).join("")||`<tr><td colspan="4" class="note">Coche « C'est un four » sur une cartouche et choisis les produits : ils apparaissent ici.</td></tr>`}</tbody></table></div>`;
   $("#cq").oninput=e=>{CQ=e.target.value;const p=e.target.selectionStart;vCart();const n=$("#cq");n.focus();n.setSelectionRange(p,p)}}
-async function cartSheet(x){const isNew=!x;x=x||{soc:"artik",marque:"Brita",mois:12,pose:today()};cartSheet.miss="";const L=await clients(socOf(x)).catch(e=>{CLIERR[socOf(x)]=e.message;return []});
-  sheet(`<h2>💧 ${isNew?"Nouvelle cartouche":"Modifier la cartouche"}</h2><div class="fg">${isNew?socPick("c-s",socOf(x)):`<p class="note w">${socOf(x)==="chassaing"?"Chassaing":"Artik"} · ${esc(x.cn||cliN(x.c))}</p>`}
-   ${isNew?`<label class="fl w">Client *<input id="c-c" list="cclis" placeholder="Tape le nom du client" autocomplete="off"><datalist id="cclis">${L.map(c=>`<option value="${esc(cliLab(c))}">`).join("")}</datalist></label>`:""}
+async function cartSheet(x,pre){const isNew=!x;x=x||Object.assign({soc:"artik",marque:"Brita",mois:12,pose:today()},pre?{soc:pre.soc,c:pre.c,cn:pre.cn,cv:pre.cv}:{});cartSheet.miss="";const L=await clients(socOf(x)).catch(e=>{CLIERR[socOf(x)]=e.message;return []});
+  sheet(`<h2>💧 ${isNew?"Nouvelle cartouche":"Modifier la cartouche"}</h2><div class="fg">${isNew&&!pre?socPick("c-s",socOf(x)):`<p class="note w">${socOf(x)==="chassaing"?"Chassaing":"Artik"} · ${esc(x.cn||cliN(x.c))}</p>`}
+   ${isNew&&!pre?`<label class="fl w">Client *<input id="c-c" list="cclis" placeholder="Tape le nom du client" autocomplete="off"><datalist id="cclis">${L.map(c=>`<option value="${esc(cliLab(c))}">`).join("")}</datalist></label>`:""}
    <label class="fl w">Appareil / emplacement<input id="c-a" value="${esc(x.app||"")}" placeholder="ex. Four mixte Rational cuisine, machine à café bar"></label>
    <label class="fl">Marque *<select id="c-m">${["Brita","BWT","Unox","Autre"].map(m=>`<option${m===x.marque?" selected":""}>${m}</option>`).join("")}</select></label>
    <label class="fl">Modèle *<input id="c-md" list="cmods" value="${esc(x.mod||"")}" placeholder="ex. Purity C300" autocomplete="off"><datalist id="cmods">${(CMODS[x.marque]||[]).map(m=>`<option value="${esc(m)}">`).join("")}</datalist></label>
@@ -501,7 +521,7 @@ async function cartSheet(x){const isNew=!x;x=x||{soc:"artik",marque:"Brita",mois
    <label class="fl w">Note<input id="c-n" value="${esc(x.note||"")}" placeholder="débit, dureté de l'eau, accès…"></label></div>
    ${!isNew&&(x.h||[]).length?`<p class="note">Changements précédents : ${x.h.slice(-6).reverse().map(fd).join(", ")}</p>`:""}
    ${!isNew?`<p style="margin-top:10px"><button class="btn sm" type="button" data-coff="${x.id}">Ne plus suivre (cartouche déposée)</button></p>`:""}`,
-  ()=>{let c=null,soc=socOf(x);if(isNew){soc=socRead("c-s");const typed=$("#c-c").value.trim();c=findCli(typed,$("#c-c"),soc);
+  ()=>{let c=null,soc=socOf(x);if(isNew&&pre){c={id:pre.c,t:pre.cn,v:pre.cv}}else if(isNew){soc=socRead("c-s");const typed=$("#c-c").value.trim();c=findCli(typed,$("#c-c"),soc);
       if(!c){if(typed&&cartSheet.miss===soc+"|"+nrm(typed)){c={id:"x"+Date.now().toString(36),t:typed,v:""}}
         else{cartSheet.miss=soc+"|"+nrm(typed);return cliErr(typed,soc)+(typed?" Pour l'ajouter quand même sous ce nom, clique encore sur Enregistrer.":"")}}}
     const mod=$("#c-md").value.trim();if(!mod)return "Indique le modèle de la cartouche.";if(!$("#c-p").value)return "Indique la date de pose.";
@@ -510,7 +530,7 @@ async function cartSheet(x){const isNew=!x;x=x||{soc:"artik",marque:"Brita",mois
     if(isNew){(R.cart=R.cart||[]).push(Object.assign({id:Date.now().toString(36),soc,c:c.id,cn:c.t,cv:c.v,h:[]},v));log("a ajouté une cartouche "+v.marque+" "+mod+" chez "+c.t);toast("Cartouche ajoutée")}
     else{Object.assign(x,v);log("a modifié la cartouche de "+(x.cn||""));toast("Cartouche enregistrée")}
     const k=cmKey(v);R.cprix=R.cprix||{};if(!R.cprix[k])R.cprix[k]={}});
-  if(isNew)wireSoc("c-s","c-c");
+  if(isNew&&!pre)wireSoc("c-s","c-c");
   $("#c-four").onchange=e=>{$("#c-pr").hidden=!e.target.checked};$("#c-m").onchange=e=>{$("#cmods").innerHTML=(CMODS[e.target.value]||[]).map(m=>`<option value="${esc(m)}">`).join("")}}
 
 /* ---------- rendu ---------- */
@@ -538,6 +558,8 @@ document.addEventListener("click",e=>{const g=x=>e.target.closest(x);let b;
   if(b=g("[data-unhide]")){delete (R.hide||{})[b.dataset.unhide];saveR();render();toast("Contrat suivi à nouveau");return}if(b=g("#refresh")){sync();return}
   if(b=g("[data-sadd]")){const c=b.dataset.sadd;R.rec.push({id:Date.now().toString(36),c,t:"Maintenance annuelle",freq:1,mois:[],duree:0});log("a ajouté "+cliN(c)+" (sans contrat)");saveR();render();toast(cliN(c)+" suivi : règle la fréquence si besoin");return}
   if(b=g("#cadd")){cartSheet();return}if(b=g("[data-cs]")){CS=b.dataset.cs;render();return}
+  if(b=g("[data-cgrp]")){cartGroupSheet(b.dataset.cgrp);return}
+  if(b=g("[data-cplus]")){const x=cartRows().find(z=>cGk(z)===b.dataset.cplus);if(x)cartSheet(null,{soc:socOf(x),c:x.c,cn:x.cn,cv:x.cv});return}
   if(b=g("[data-cedit]")){const x=(R.cart||[]).find(z=>z.id===b.dataset.cedit);if(x)cartSheet(x);return}
   if(b=g("[data-crep]")){const x=(R.cart||[]).find(z=>z.id===b.dataset.crep);if(!x)return;
     if(!b.dataset.sure){b.dataset.sure=1;b.textContent="Confirmer : changée aujourd'hui";setTimeout(()=>{if(b.isConnected){delete b.dataset.sure;b.textContent="✅ Changée"}},4000);return}
