@@ -295,7 +295,8 @@ html.embed header.top{margin-bottom:8px;min-height:0}
 .esteps{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:4px;position:relative}
 .es{display:grid;justify-items:center;gap:2px;text-align:center;border:0;background:none;padding:4px 2px;border-radius:10px;font:inherit;color:var(--muted);position:relative;min-width:0}
 .es em{font-style:normal;font-size:17px;width:32px;height:32px;border-radius:50%;display:grid;place-items:center;background:var(--soft);filter:grayscale(1);opacity:.55;transition:transform .15s}
-.es small{font-size:10.5px;line-height:1.15;overflow-wrap:anywhere}
+.es small{font-size:10.5px;line-height:1.15;overflow-wrap:normal}
+@media (max-width:420px){.es small{font-size:9.5px;letter-spacing:-.01em}}
 .es.on em{background:color-mix(in srgb,var(--pc,var(--c1)) 22%,var(--surface));filter:none;opacity:1}
 .es.cur em{box-shadow:0 0 0 3px var(--pc,var(--c1));transform:scale(1.08)}
 .es.cur small{color:var(--ink);font-weight:700}
@@ -322,6 +323,16 @@ button.badge{border:0;cursor:pointer;font:inherit;font-size:12px;font-weight:700
 .fin5 label{display:flex;gap:10px;align-items:center;font-size:14.5px;cursor:pointer}
 .fin5 input{width:20px;height:20px;accent-color:var(--ok,#2C7A4C)}
 .fin5 .prog{height:8px;border-radius:4px;background:var(--soft);overflow:hidden}.fin5 .prog i{display:block;height:100%;background:var(--ok,#2C7A4C);transition:width .3s}
+.flt{display:grid;gap:8px;margin:0 0 14px}
+.flt-r{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.flt-r input[type=search]{flex:1 1 220px;min-width:0;min-height:38px;padding:7px 12px;border:1px solid var(--line);border-radius:10px;background:var(--surface);color:var(--ink);font:inherit;font-size:14.5px}
+.flt-r select{width:auto;max-width:none;min-height:38px;padding:6px 10px;font-size:14px;border-radius:10px}
+.fw{border:1px solid var(--line);background:var(--surface);border-radius:999px;padding:5px 12px;font:inherit;font-size:13px;font-weight:600;cursor:pointer;color:var(--ink)}
+.fw b{font-variant-numeric:tabular-nums;margin-left:4px;color:var(--muted)}
+.fw[aria-pressed=true]{background:var(--ink);color:var(--surface);border-color:var(--ink)}
+.fw[aria-pressed=true] b{color:inherit}
+.fltx{border:0;background:none;color:var(--c1);font:inherit;font-size:13px;font-weight:600;cursor:pointer;text-decoration:underline}
+@media (max-width:600px){.flt-r select{flex:1 1 45%}}
 </style>
 </head>
 <body>
@@ -705,6 +716,35 @@ function demoJour(){const d=ymd(new Date());return [
 let db=null;
 try{db=window.__planDB?await window.__planDB():(window.claude&&window.claude.use?await window.claude.use("db"):null)}catch(e){db=null}
 let CH=[],FIL=[],JOUR=[],loaded={c:0,f:0,j:0};
+
+/* ---- filtres de la liste des chantiers (mémorisés sur ce poste) ---- */
+var FLT=(()=>{try{return Object.assign({q:"",ch:"",soc:"",et:"",w:[],tri:"urg"},JSON.parse(localStorage.getItem("sv-flt")||"{}"))}catch(e){return {q:"",ch:"",soc:"",et:"",w:[],tri:"urg"}}})();
+function fltSave(){try{localStorage.setItem("sv-flt",JSON.stringify(FLT))}catch(e){}}
+var FW=[["dep","🔥 Heures dépassées",({k})=>k.hv&&k.conso>k.hv],["80","⚠️ Plus de 80 % des heures",({k})=>k.hv&&k.conso>=.8*k.hv&&k.conso<=k.hv],
+  ["fact","💶 À facturer",({k})=>k.aFact>0],["hv","⏱️ Sans heures vendues",({k})=>!k.hv],["org","🔗 À relier à Organilog",({c})=>!c.orgId]];
+function fltMatch(x,skipW){const {c}=x,F=FLT;
+  if(F.q){const q=nrm(F.q);if(!nrm([c.client,c.objet,c.commune,c.devisRef,c.ref,c.charge,c.resp].join(" ")).includes(q))return false}
+  if(F.ch&&c.charge!==F.ch)return false;
+  if(F.soc&&(/chassaing/i.test(c.societe||"")?"chassaing":"artik")!==F.soc)return false;
+  if(F.et!==""&&F.et!=null&&String(etapeOf(c))!==String(F.et))return false;
+  if(!skipW)for(const w of F.w){const d=FW.find(z=>z[0]===w);if(d&&!d[2](x))return false}
+  return true}
+function fltApply(K){const L=K.filter(x=>fltMatch(x)),pc=({k})=>k.hv?k.conso/k.hv:-1;
+  const T={urg:(a,b)=>pc(b)-pc(a),ht:(a,b)=>(+b.c.ht||0)-(+a.c.ht||0),az:(a,b)=>String(a.c.client).localeCompare(String(b.c.client),"fr"),
+    fin:(a,b)=>String(a.c.fin||"9999").localeCompare(String(b.c.fin||"9999")),fact:(a,b)=>b.k.aFact-a.k.aFact,et:(a,b)=>etapeOf(b.c)-etapeOf(a.c)};
+  return L.sort(T[FLT.tri]||T.urg)}
+function fltBar(K){if(K.length<2&&!FLT.q&&!FLT.w.length&&!FLT.ch&&!FLT.soc&&FLT.et==="")return "";
+  const chs=[...new Set(K.map(x=>x.c.charge).filter(Boolean))].sort(),base=K.filter(x=>fltMatch(x,true)),on=FLT.q||FLT.ch||FLT.soc||FLT.et!==""||FLT.w.length;
+  const opt=(v,l,cur)=>`<option value="${esc(v)}"${String(v)===String(cur)?" selected":""}>${esc(l)}</option>`;
+  return `<div class="flt" role="search">
+    <div class="flt-r"><input type="search" id="flt-q" placeholder="🔍 Client, objet, commune, n° de devis…" value="${esc(FLT.q)}" aria-label="Rechercher un chantier">
+      <select id="flt-ch" aria-label="Chargé d'affaires">${opt("","Tous les chargés",FLT.ch)}${chs.map(x=>opt(x,x,FLT.ch)).join("")}</select>
+      <select id="flt-soc" aria-label="Société">${opt("","Artik + Chassaing",FLT.soc)}${opt("artik","Artik",FLT.soc)}${opt("chassaing","Chassaing",FLT.soc)}</select>
+      <select id="flt-et" aria-label="Étape">${opt("","Toutes les étapes",FLT.et)}${opt("-1","Pas commencé",FLT.et)}${ETAPES.map(([ic,l],i)=>opt(i,ic+" "+l,FLT.et)).join("")}</select>
+      <select id="flt-tri" aria-label="Trier">${[["urg","Tri : les plus en danger"],["ht","Tri : plus gros montant"],["fact","Tri : plus à facturer"],["fin","Tri : fin la plus proche"],["et","Tri : les plus avancés"],["az","Tri : client A → Z"]].map(([v,l])=>opt(v,l,FLT.tri)).join("")}</select></div>
+    <div class="flt-r">${FW.map(([id,l,f])=>{const n=base.filter(f).length,p=FLT.w.includes(id);return (n||p)?`<button type="button" class="fw" data-fltw="${id}" aria-pressed="${p}">${l}<b>${n}</b></button>`:""}).join("")}${on?`<button type="button" class="fltx" data-fltreset>Effacer les filtres</button>`:""}</div>
+  </div>`}
+
 var ETAPES=[["📦","Commandé"],["📅","Planifié"],["🔨","En cours"],["❄️","Mis en service"],["🧾","Facturé"]];
 var SIG=[],IGN=[],sigRun=false,sigAt=0;
 var ORGH={},ORGERR="",ORGAT=0,orgRun=false,ORGCLI={},USERS={};
@@ -840,7 +880,7 @@ function termHTML(){const T=CH.filter(c=>c.statut==="terminé").sort((a,b)=>Stri
    <div class="tblw"><table class="tterm"><thead><tr><th>Chantier</th><th>Fini le</th><th class="num">Vendu HT</th><th class="num">Heures vendues</th><th class="num">Heures passées</th><th class="num">Consommé</th><th class="num">Achats / HT</th><th class="num">Reste à facturer</th></tr></thead><tbody>${rows}</tbody></table></div>
    <p class="hint">Consommé = heures passées ÷ heures vendues : au-dessus de 100 %, le chantier a coûté plus d'heures que prévu. Un clic sur une ligne rouvre la fiche (bouton ↩️ Rouvrir si besoin).</p></details>`}
 function renderBureau(){
-  const act=CH.filter(c=>c.statut!=="terminé"),K=act.map(c=>({c,k:calc(c)}));
+  const act=CH.filter(c=>c.statut!=="terminé"),K=act.map(c=>({c,k:calc(c)})),KF=fltApply(K);
   const hv=K.reduce((a,x)=>a+x.k.hv,0),hc=K.reduce((a,x)=>a+x.k.conso,0),ec=K.reduce((a,x)=>a+x.k.ecart,0),af=K.reduce((a,x)=>a+Math.max(0,x.k.aFact),0),rca=K.reduce((a,x)=>a+x.k.resteCA,0);
   const open_=FIL.filter(f=>f.statut!=="traite").sort((a,b)=>String(b.at).localeCompare(a.at));
   const {months,out}=caMois(act);const mx=Math.max(1,...months.map((m,i)=>Object.values(out[i]||{}).reduce((a,b)=>a+b,0)));
@@ -861,7 +901,7 @@ function renderBureau(){
     <div class="panel ca"><h2>CA à venir <small>reste à facturer, réparti jusqu'à la fin prévue de chaque chantier</small></h2>${svg}<div class="legend">${act.map((c,j)=>`<span><i style="background:${PAL[j%4]}"></i>${esc(c.client)}</span>`).join("")}</div></div>
     <div class="panel"><h2>Remontées du terrain <small>${open_.length} à traiter</small></h2><div class="feed">${open_.length?open_.map(f=>filHTML(f,true)).join(""):'<p class="hint">Rien à traiter. 👌</p>'}</div></div>
   </div>
-  <div class="panel"><h2>Chantiers <small>cliquez pour ouvrir la fiche</small></h2><div class="grid">${K.length?"":`<p class="hint">Aucun chantier pour l'instant.</p>`}${K.map(({c,k})=>`
+  <div class="panel"><h2>Chantiers <small>${KF.length===K.length?K.length+" en cours · cliquez pour ouvrir la fiche":KF.length+" sur "+K.length+" affichés"}</small></h2>${fltBar(K)}<div class="grid">${K.length?(KF.length?"":`<p class="hint">Aucun chantier avec ces filtres. <button class="btn small" type="button" data-fltreset>Tout afficher</button></p>`):`<p class="hint">Aucun chantier pour l'instant.</p>`}${KF.map(({c,k})=>`
     <div class="cc" role="button" tabindex="0" data-open="${c.id}" style="--pc:${CHG[c.charge]||"var(--c1)"}">
       <div class="h">${ringHTML(k.av,CHG[c.charge])}<div style="min-width:0"><h3>${esc(c.client)}</h3><div class="sub">${esc(c.objet)}</div><div class="sub">${esc([c.societe,c.charge,c.resp&&c.resp!==c.charge?"resp. "+c.resp:"",c.ref].filter(Boolean).join(" · "))} · ${c.statut==="à démarrer"?(c.debut?"démarre le "+fd(c.debut):"à démarrer"):(c.fin?"fin prévue "+fd(c.fin):"en cours")}</div></div></div>
       ${stepsHTML(c,true)}
@@ -1438,6 +1478,11 @@ document.addEventListener("click",async e=>{
 document.addEventListener("change",async e=>{const f=e.target.closest&&e.target.closest("[data-fin5]");if(!f)return;const c=CH.find(x=>x.id===open);if(!c)return;
   const fin5={...(c.fin5||{}),[f.dataset.fin5]:f.checked};try{await majChantier(c.id,{fin5});if(f.checked)boom(f,false);if(FIN5.every(([k])=>fin5[k]))toast("5 / 5 : tu peux terminer le chantier 🎉")}catch(_){}},true);
 document.addEventListener("keydown",e=>{if((e.key==="Enter"||e.key===" ")&&e.target.matches&&e.target.matches(".cc[role=button]")){e.preventDefault();e.target.click()}});
+
+document.addEventListener("input",e=>{if(e.target.id!=="flt-q")return;FLT.q=e.target.value;fltSave();const pos=e.target.selectionStart;render();const q=document.getElementById("flt-q");if(q){q.focus();try{q.setSelectionRange(pos,pos)}catch(_){}}});
+document.addEventListener("change",e=>{const m={"flt-ch":"ch","flt-soc":"soc","flt-et":"et","flt-tri":"tri"}[e.target.id];if(!m)return;FLT[m]=e.target.value;fltSave();render()});
+document.addEventListener("click",e=>{const w=e.target.closest("[data-fltw]");if(w){const id=w.dataset.fltw;FLT.w=FLT.w.includes(id)?FLT.w.filter(x=>x!==id):[...FLT.w,id];fltSave();render();return}
+  if(e.target.closest("[data-fltreset]")){FLT={q:"",ch:"",soc:"",et:"",w:[],tri:FLT.tri};fltSave();render()}});
 
 setTimeout(()=>{if(!loaded.c){loaded.c=1;render()}},8000);
 })();
