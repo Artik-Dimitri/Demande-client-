@@ -264,6 +264,79 @@ html.embed #logout,html.embed #p-out,html.embed #who-name,html.embed #who,html.e
 html.embed .wrap{padding-top:12px!important}
 html.embed header.top{margin-bottom:8px;min-height:0}
 </style>
+<style id="relances">
+/* ===== Mon suivi chiffré + relances ===== */
+.score{background:var(--surface);border:1px solid var(--line);border-radius:14px;padding:14px 16px;margin-bottom:16px;display:grid;grid-template-columns:minmax(0,1fr);gap:12px}
+.score>*{min-width:0}
+.score-h{display:flex;flex-wrap:wrap;gap:10px;align-items:center;justify-content:space-between}
+.score-h h2{font-family:var(--f-display);font-size:25px;margin:0;font-weight:700;line-height:1.1}
+.score-h .ctl{display:flex;gap:8px;flex-wrap:wrap}
+.score-h select{width:auto;padding:6px 10px;font-size:14px}
+.tot{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px}
+@media (max-width:760px){.tot{grid-template-columns:repeat(2,minmax(0,1fr))}}
+.tt{border-radius:10px;padding:10px 12px;background:var(--soft);display:flex;flex-direction:column;gap:2px;min-width:0;border-left:4px solid var(--ink)}
+.tt small{font-size:11.5px;letter-spacing:.09em;text-transform:uppercase;font-weight:700;color:var(--muted)}
+.tt b{font-family:var(--f-display);font-size:28px;line-height:1.05;font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
+.tt span{font-size:13px;color:var(--muted)}
+.tt.s{border-left-color:var(--ok)}.tt.s b{color:var(--ok)}
+.tt.r{border-left-color:var(--blue)}.tt.r b{color:var(--blue)}
+.tt.p{border-left-color:var(--gray)}
+.split{display:flex;height:14px;border-radius:7px;overflow:hidden;background:var(--soft)}
+.split i{display:block;height:100%;transition:width .5s}
+.legend{display:flex;gap:14px;flex-wrap:wrap;font-size:13px;color:var(--muted);align-items:center}
+.legend i{display:inline-block;width:10px;height:10px;border-radius:3px;margin-right:5px;vertical-align:-1px}
+.warnline{font-size:13.5px;color:var(--warn);background:var(--warnbg);border-radius:8px;padding:7px 10px}
+.relbox{display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:14px;align-items:center;border-radius:12px;padding:12px 14px;background:var(--alertbg)}
+.relbox.ok{background:var(--okbg)}.relbox.calm{background:var(--soft)}
+.relbox .big{font-size:36px;line-height:1}
+.relbox h3{margin:0;font-family:var(--f-display);font-size:22px;line-height:1.1}
+.relbox p{margin:2px 0 0;font-size:14px;color:var(--muted)}
+.prog{height:8px;border-radius:4px;background:var(--surface);overflow:hidden;margin-top:7px;max-width:380px}
+.prog i{display:block;height:100%;background:var(--ok);transition:width .4s}
+@media (max-width:600px){.relbox{grid-template-columns:minmax(0,1fr)}.relbox .big{display:none}}
+.badges{display:flex;gap:6px;flex-wrap:wrap}
+.badges .chip{font-size:12.5px;padding:3px 10px}
+button.chip{border:0;cursor:pointer;font:inherit;font-size:12.5px;font-weight:600}
+.chip.hot{background:var(--orangebg);color:var(--orange)}
+.chip.tiede{background:var(--warnbg);color:var(--warn)}
+.chip.froid{background:var(--bluebg);color:var(--blue)}
+.grp{font-family:var(--f-display);font-size:19px;font-weight:600;margin:12px 0 0;display:flex;gap:8px;align-items:center}
+.grp:first-child{margin-top:0}
+.grp .n{font-family:var(--f-body);font-size:12px;background:var(--soft);border-radius:10px;padding:1px 8px;font-weight:600}
+.grp .m{font-family:var(--f-body);font-size:13px;color:var(--muted);font-weight:500}
+/* Séance de relances */
+.seance{position:fixed;inset:0;z-index:45;background:var(--bg);overflow-y:auto;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+.se-in{max-width:660px;margin:0 auto;padding-block:16px 40px;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px));display:grid;gap:16px}
+.se-top{display:flex;align-items:center;gap:12px;justify-content:space-between}
+.se-top .prog{background:var(--soft);max-width:none;width:min(380px,60vw)}
+.se-card{background:var(--surface);border:1px solid var(--line);border-top:5px solid var(--blue);border-radius:14px;padding:16px;display:grid;gap:9px}
+.se-card h2{font-family:var(--f-display);font-size:32px;margin:0;line-height:1.05;text-wrap:balance}
+.se-mt{font-family:var(--f-display);font-size:42px;font-weight:700;color:var(--blue);line-height:1;font-variant-numeric:tabular-nums}
+.se-tel{display:flex;gap:10px;align-items:center;flex-wrap:wrap;font-size:18px;font-weight:600}
+.se-hist{display:grid;gap:6px;margin-top:4px}
+.se-hist div{font-size:13.5px;border-left:3px solid var(--line);padding:2px 0 2px 9px}
+.se-hist small{color:var(--muted)}
+.outs{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+.out{border:1px solid var(--line);background:var(--surface);border-radius:12px;padding:12px;font-weight:600;cursor:pointer;text-align:left;display:flex;gap:10px;align-items:center;font-size:15px;min-width:0}
+.out em{font-style:normal;font-size:26px;line-height:1}
+.out small{display:block;font-weight:400;color:var(--muted);font-size:12.5px}
+.out:hover{border-color:var(--gray)}
+.out[aria-pressed=true]{border-color:var(--blue);background:var(--bluebg)}
+.out.win[aria-pressed=true]{border-color:var(--ok);background:var(--okbg)}
+.out.lose[aria-pressed=true]{border-color:var(--alert);background:var(--alertbg)}
+@media (max-width:420px){.outs{grid-template-columns:minmax(0,1fr)}}
+.se-end{text-align:center;justify-items:center}
+.se-end .big{font-size:60px;line-height:1}
+.se-sum{display:flex;gap:10px;flex-wrap:wrap;justify-content:center}
+.se-sum div{background:var(--soft);border-radius:10px;padding:10px 14px;min-width:110px}
+.se-sum b{display:block;font-family:var(--f-display);font-size:28px}
+.se-sum span{font-size:13px;color:var(--muted)}
+.boom{position:fixed;inset:0;pointer-events:none;z-index:60;overflow:hidden}
+.boom span{position:absolute;top:-50px;font-size:28px;animation:fall 1.8s ease-in forwards}
+@keyframes fall{to{transform:translateY(115vh) rotate(540deg);opacity:.3}}
+@media (prefers-reduced-motion:reduce){.boom{display:none}}
+.toast{z-index:55}
+</style>
 </head>
 <body>
 <div class="brandline" aria-hidden="true"><i></i><i></i><i></i><i></i></div>
@@ -286,6 +359,7 @@ html.embed header.top{margin-bottom:8px;min-height:0}
     <div class="stat" id="st-rel"><b id="s-rel">–</b><span>devis à relancer</span></div>
     <div class="stat"><b id="s-taux">–</b><span>taux de signature (12 mois)</span></div>
   </section>
+  <section class="score" id="score" hidden aria-label="Suivi chiffré et relances"></section>
   <div class="tabsrow">
     <nav class="tabs" id="tabs" role="tablist"></nav>
     <button class="btn primary" id="btn-new" type="button">+ Nouvelle demande</button>
@@ -300,6 +374,7 @@ html.embed header.top{margin-bottom:8px;min-height:0}
   </div>
 </div>
 <div id="overlay" class="overlay" hidden></div>
+<div id="seance" class="seance" hidden role="dialog" aria-modal="true" aria-label="Séance de relances"></div>
 <div id="toast" class="toast" hidden></div>
 <script>
 /* =====================================================================
@@ -340,7 +415,20 @@ function fdate(iso){if(!iso)return"";const d=new Date(iso);return isNaN(d)?"":d.
 function eur(n){return n?Number(n).toLocaleString("fr-FR",{maximumFractionDigits:0})+" € HT":""}
 function toast(t,bad){const el=$("#toast");el.textContent=t;el.style.background=bad?"var(--alert)":"var(--ok)";el.hidden=false;clearTimeout(toast.t);toast.t=setTimeout(()=>el.hidden=true,bad?5000:2400)}
 function banner(t){const b=$("#banner");b.textContent=t||"";b.hidden=!t}
-function relanceDue(d){return d.statut==="envoye"&&days(d.relanceAt||d.envoyeAt)>=RELANCE_J}
+/* relances : le résultat de chaque appel, la prochaine date et la « température » sont rangés dans les notes (aucune colonne SharePoint en plus) */
+const TEMPS={chaud:["🔥","Chaud","hot",.7],tiede:["🌤️","Tiède","tiede",.4],froid:["❄️","Froid","froid",.1]};
+function iso(d){const p=x=>String(x).padStart(2,"0");return d.getFullYear()+"-"+p(d.getMonth()+1)+"-"+p(d.getDate())}
+function today(){return iso(new Date())}
+function addWorkDays(n){const d=new Date();let k=0;while(k<n){d.setDate(d.getDate()+1);const w=d.getDay();if(w!==0&&w!==6)k++}return iso(d)}
+function isRel(n){return !!n&&(n.k==="rel"||/^Client relancé/.test(n.text||""))}
+function relInfo(d){const N=d.notes||[],rels=N.filter(isRel);let nx="",t="";
+  for(const n of N){if(n.nx)nx=n.nx;if(n.t)t=n.t}
+  const base=d.relanceAt||d.envoyeAt;
+  if(!nx||(rels.length&&!rels[rels.length-1].nx)){if(base){const b=new Date(base);b.setDate(b.getDate()+RELANCE_J);nx=iso(b)}}
+  return {n:rels.length,last:rels.length?rels[rels.length-1]:null,nx,t}}
+function relanceDue(d){if(d.statut!=="envoye")return false;const r=relInfo(d);return !!r.nx&&r.nx<=today()}
+function mt(d){return Number(d.montant)||0}
+function eur0(n){return Math.round(n||0).toLocaleString("fr-FR")+" €"}
 function makeRef(){const n=new Date(),p=x=>String(x).padStart(2,"0");return "D"+String(n.getFullYear()).slice(2)+p(n.getMonth()+1)+p(n.getDate())+"-"+Math.random().toString(36).slice(2,5).toUpperCase()}
 
 /* ---------- Écran d'accueil (connexion / installation) ---------- */
@@ -491,6 +579,7 @@ function renderStats(){
   const yr=docs.filter(d=>(d.statut==="signe"||d.statut==="perdu")&&days(d.closedAt)<=365);
   const s=yr.filter(d=>d.statut==="signe").length;
   $("#s-taux").textContent=yr.length?Math.round(s/yr.length*100)+" %":"–";
+  renderScore();
 }
 function renderTabs(){
   const f=filtered();
@@ -511,14 +600,19 @@ function cardHTML(d){
   {const n=pjCount(d);if(n)chips.push(`<span class="chip line" title="${n} pièce(s) jointe(s)">📎 ${n}</span>`)}
   if(d.visite&&d.statut==="chiffrage")chips.push(`<span class="chip warn">Visite${d.visiteDate?" le "+fdate(d.visiteDate):" à prévoir"}</span>`);
   if(d.echeance&&(d.statut==="nouvelle"||d.statut==="chiffrage")){const late=new Date(d.echeance)<new Date(new Date().toDateString());chips.push(`<span class="chip ${late?"alert":"line"}">Pour le ${fdate(d.echeance)}</span>`)}
-  if(relanceDue(d))chips.push('<span class="chip alert">À relancer</span>');
+  if(d.statut==="envoye"){const r=relInfo(d);
+    if(relanceDue(d)){const late=days(r.nx);chips.push(`<span class="chip alert">À relancer${late>0?" · "+late+" j de retard":""}</span>`)}
+    else if(r.nx)chips.push(`<span class="chip line">📅 Rappel le ${fdate(r.nx)}</span>`);
+    if(r.t)chips.push(`<span class="chip ${TEMPS[r.t][2]}">${TEMPS[r.t][0]} ${TEMPS[r.t][1]}</span>`);
+    chips.push(`<span class="chip line">${r.n?"Relancé "+r.n+" fois":"Jamais relancé"}</span>`);
+    if(!mt(d))chips.push('<span class="chip warn">Montant à saisir</span>')}
   if(d.statut==="nouvelle"&&days(d.createdAt)>=2)chips.push(`<span class="chip warn">En attente ${days(d.createdAt)} j</span>`);
   let side=`<span class="ref">${esc(d.ref)}</span>`;
   if(d.statut==="nouvelle"){
     side+=`<div class="quick"><select data-assign="${d.id}" aria-label="Attribuer"><option value="">Attribuer à…</option>${team.chiffreurs.map(n=>`<option>${esc(n)}</option>`).join("")}</select></div>`;
   }else if(d.chiffreur){side+=`<span class="chip">${esc(d.chiffreur)}</span>`}
   if(d.montant&&(d.statut==="envoye"||d.statut==="signe"))side+=`<span class="amount">${eur(d.montant)}</span>`;
-  if(d.statut==="envoye")side+=`<button class="btn small" type="button" data-relance="${d.id}">Relancé aujourd'hui</button>`;
+  if(d.statut==="envoye")side+=`<button class="btn small" type="button" data-rel1="${d.id}">📞 Relancer</button>`;
   const when=d.statut==="envoye"?"envoyé "+ago(d.envoyeAt):d.statut==="signe"||d.statut==="perdu"?ST[d.statut].toLowerCase()+" le "+fdate(d.closedAt)+(d.statut==="perdu"?" · "+esc(d.motifPerte||"raison non renseignée"):""):"reçue "+ago(d.createdAt)+(d.saisiPar?" · par "+esc(d.saisiPar):"");
   return `<article class="card ${esc(d.societe)}" data-open="${d.id}" tabindex="0">
     <div class="c-head"><span class="chip ${esc(d.societe)}">${d.societe==="chassaing"?"Chassaing":"Artik"}</span><span class="c-client">${esc(d.client)}</span></div>
@@ -544,10 +638,18 @@ function render(){
       perdu:["Aucun devis perdu","Et c'est tant mieux."]}[tab];
     v.innerHTML=`<div class="empty"><strong>${msg[0]}</strong>${msg[1]}</div>`;return;
   }
+  if(tab==="envoye"){
+    const td=today(),wk=iso(new Date(Date.now()+7*864e5)),nx=d=>relInfo(d).nx||"9999";
+    list.sort((a,b)=>nx(a).localeCompare(nx(b))||mt(b)-mt(a));
+    const G=[["🔴 À relancer",x=>x<=td],["📅 Cette semaine",x=>x>td&&x<=wk],["🕒 Plus tard",x=>x>wk]];
+    v.innerHTML=`<div class="list">${G.map(([lab,f])=>{const L=list.filter(d=>f(nx(d)));if(!L.length)return"";
+      return `<div class="grp">${lab}<span class="n">${L.length}</span><span class="m">${eur0(L.reduce((a,d)=>a+mt(d),0))} HT</span></div>`+L.map(cardHTML).join("")}).join("")}</div>`;return}
   v.innerHTML=`<div class="list">${list.map(cardHTML).join("")}</div>`;
 }
 function note(text){return {by:me||"?",at:new Date().toISOString(),text}}
 $("#view").addEventListener("click",async e=>{
+  const r1=e.target.closest("[data-rel1]");
+  if(r1){e.stopPropagation();const d=docs.find(x=>x.id===r1.dataset.rel1);if(d)openSeance([d],"Relance");return}
   const rel=e.target.closest("[data-relance]");
   if(rel){e.stopPropagation();rel.disabled=true;const d=docs.find(x=>x.id===rel.dataset.relance);if(!d)return;
     await save(d.id,{relanceAt:new Date().toISOString(),notes:[...(d.notes||[]),note("Client relancé.")]},"Relance notée");return}
@@ -570,6 +672,7 @@ function bilanHTML(){
     const sig=closed.filter(d=>d.statut==="signe");
     return {n,cours:mine.filter(d=>d.statut==="chiffrage").length,env:mine.filter(d=>d.statut==="envoye").length,
       rel:mine.filter(relanceDue).length,sig:sig.length,ca:sig.reduce((a,d)=>a+(Number(d.montant)||0),0),
+      att:mine.filter(d=>d.statut==="envoye").reduce((a,d)=>a+mt(d),0),per:closed.filter(d=>d.statut==="perdu").reduce((a,d)=>a+mt(d),0),
       taux:closed.length?Math.round(sig.length/closed.length*100):null};
   });
   const best=Math.max(0,...rows.map(r=>r.ca));
@@ -583,10 +686,10 @@ function bilanHTML(){
   const maxR=Math.max(1,...mrows.map(r=>r.recues));
   return `<div class="bilan">
    <div class="panel"><h3>Par chiffreur</h3><div class="tblwrap"><table>
-    <thead><tr><th>Chiffreur</th><th class="num">En cours</th><th class="num">Envoyés</th><th class="num">À relancer</th><th class="num">Signés</th><th class="num">Signé HT</th><th>Taux</th></tr></thead>
+    <thead><tr><th>Chiffreur</th><th class="num">En cours</th><th class="num">Envoyés</th><th class="num">À relancer</th><th class="num">Signés</th><th class="num">Signé HT</th><th class="num">En attente HT</th><th class="num">Perdu HT</th><th>Taux</th></tr></thead>
     <tbody>${rows.map(r=>`<tr><td>${esc(r.n)}${r.ca&&r.ca===best?' <span class="medal" title="Meilleur montant signé">★</span>':""}</td>
       <td class="num">${r.cours}</td><td class="num">${r.env}</td><td class="num">${r.rel?`<span class="chip alert">${r.rel}</span>`:"0"}</td>
-      <td class="num">${r.sig}</td><td class="num">${r.ca?r.ca.toLocaleString("fr-FR")+" €":"–"}</td>
+      <td class="num">${r.sig}</td><td class="num">${r.ca?r.ca.toLocaleString("fr-FR")+" €":"–"}</td><td class="num">${r.att?r.att.toLocaleString("fr-FR")+" €":"–"}</td><td class="num">${r.per?r.per.toLocaleString("fr-FR")+" €":"–"}</td>
       <td>${r.taux===null?'<span class="hint">–</span>':`<div style="display:flex;gap:8px;align-items:center"><div class="bar" style="flex:1"><i style="width:${r.taux}%"></i></div>${r.taux} %</div>`}</td></tr>`).join("")}</tbody>
    </table></div><p class="hint">Signés, montant et taux sur 12 mois glissants. Un devis est « à relancer » ${RELANCE_J} jours après l'envoi ou la dernière relance.</p></div>
    <div class="panel"><h3>6 derniers mois</h3><div class="tblwrap"><table>
@@ -776,6 +879,7 @@ function openDetail(id){
       ${d.tel?`<dt>Téléphone</dt><dd class="copyable">${esc(d.tel)}</dd>`:""}
       ${d.email?`<dt>Email</dt><dd class="copyable">${esc(d.email)}</dd>`:""}
       ${d.envoyeAt?`<dt>Devis envoyé</dt><dd>${fdate(d.envoyeAt)}${d.relanceAt?" · relancé le "+fdate(d.relanceAt):""}</dd>`:""}
+      ${d.statut==="envoye"?(()=>{const r=relInfo(d);return `<dt>Relances</dt><dd>${r.n?r.n+" relance(s)":"aucune"}${r.nx?" · prochaine le "+fdate(r.nx):""}${r.t?" · "+TEMPS[r.t][0]+" "+TEMPS[r.t][1]:""} <button class="btn small" type="button" id="d-rel">📞 Relancer maintenant</button></dd>`})():""}
     </dl>
     ${formFields(d)}
     <fieldset><legend>Suivi et échanges</legend>
@@ -790,6 +894,7 @@ function openDetail(id){
     </div>
   </div></div>`;
   o.hidden=false;bindSeg(o);o.querySelectorAll("[data-close]").forEach(b=>b.addEventListener("click",close));
+  {const rb=$("#d-rel");if(rb)rb.addEventListener("click",()=>{close();openSeance([d],"Relance")})}
   pjLoad(d);
   pjDrop();
   $("#pj-in").addEventListener("change",async e=>{const raw=pjPick(e.target);const files=await pjGrab(raw);e.target.value="";if(!files.length)return;
@@ -816,6 +921,7 @@ function openDetail(id){
     const mp=$("#d-perte").value,mp2=$("#d-perte2").value.trim();
     if(st==="perdu"&&(!mp||(mp==="Autre"&&!mp2))){const m=!mp?"Indique pourquoi le devis est perdu : c'est obligatoire.":"Avec « Autre », précise la raison.";$("#f-err").textContent=m;$("#f-err").hidden=false;
       const el=!mp?$("#d-perte"):$("#d-perte2");el.style.borderColor="var(--alert)";el.focus();el.scrollIntoView({block:"center"});toast(m);return}
+    if((st==="envoye"||st==="signe")&&!(Number($("#d-mt").value)>0)){const m="Indique le montant HT du devis : sans montant, il ne compte pas dans les totaux.";$("#f-err").textContent=m;$("#f-err").hidden=false;const el=$("#d-mt");el.style.borderColor="var(--alert)";el.focus();el.scrollIntoView({block:"center"});toast(m,true);return}
     const patch={...f,statut:st,montant:$("#d-mt").value,visiteDate:$("#d-vd").value,motifPerte:st==="perdu"?mp+(mp2?" : "+mp2:""):""};
     const notes=[...(d.notes||[])];
     if(st!==d.statut){notes.push(note("Statut : "+ST[st]+(st==="perdu"&&patch.motifPerte?" ("+patch.motifPerte+")":"")+"."));
@@ -824,7 +930,7 @@ function openDetail(id){
     if(f.chiffreur&&f.chiffreur!==(d.chiffreur||""))notes.push(note("Attribuée à "+f.chiffreur+"."));
     patch.notes=notes;
     $("#d-save").disabled=true;
-    if(await save(d.id,patch,"Fiche enregistrée")){close();if(st!==tab){tab=st;ls("tab",tab)}render()}else $("#d-save").disabled=false;
+    if(await save(d.id,patch,st==="signe"&&d.statut!=="signe"?"Signé ! Bravo 🎉":"Fiche enregistrée")){if(st==="signe"&&d.statut!=="signe")boom();close();if(st!==tab){tab=st;ls("tab",tab)}render()}else $("#d-save").disabled=false;
   });
   let armed=false;
   $("#d-del").addEventListener("click",async e=>{
@@ -832,6 +938,156 @@ function openDetail(id){
     try{await gx("DELETE",`/sites/${siteId}/lists/${listId}/items/${d.id}`);close();toast("Demande supprimée");await refresh()}catch(err){writeErr(err)}
   });
 }
+
+/* =================== Mon suivi chiffré =================== */
+const BOSS=["d.blin@chassaing-technologies.fr","k.kerfah@chassaing-technologies.fr"];
+const norm=x=>String(x||"").normalize("NFD").replace(/[̀-ͯ]/g,"").toLowerCase().trim();
+function isBoss(){return BOSS.includes(String((account&&account.username)||"").toLowerCase())}
+function myChif(){const m=norm(me),f=m.split(/\s+/)[0];return team.chiffreurs.find(c=>{const n=norm(c);return n&&(m===n||f===n.split(/\s+/)[0]||m.includes(n))})||""}
+let scope=ls("scope"),per=ls("per")||"annee";
+function scopeOpts(){const mc=myChif();if(isBoss())return [["","Toute l'équipe"]].concat(team.chiffreurs.map(c=>[c,c===mc?c+" (moi)":c]));if(mc)return [[mc,mc]];return [["","Toute l'équipe"]]}
+function scopeDocs(){return scope?docs.filter(d=>d.chiffreur===scope):docs}
+function inPer(x){if(!x)return false;const c=new Date(x),n=new Date();if(per==="mois")return c.getMonth()===n.getMonth()&&c.getFullYear()===n.getFullYear();if(per==="annee")return c.getFullYear()===n.getFullYear();return days(x)<=365}
+const PER={mois:"ce mois-ci",annee:"cette année",m12:"sur 12 mois"};
+function totals(L){const T={c:0,s:0,r:0,p:0,nc:0,ns:0,nr:0,np:0,sans:0,chaud:0};
+  L.forEach(d=>{if(!["envoye","signe","perdu"].includes(d.statut))return;if(!inPer(d.envoyeAt||d.closedAt||d.createdAt))return;
+    const m=mt(d);if(!m)T.sans++;T.c+=m;T.nc++;
+    if(d.statut==="signe"){T.s+=m;T.ns++}else if(d.statut==="perdu"){T.p+=m;T.np++}else{T.r+=m;T.nr++;if(relInfo(d).t==="chaud")T.chaud+=m}});
+  return T}
+function relDays(L){const S=new Set();L.forEach(d=>(d.notes||[]).forEach(n=>{if(isRel(n)&&n.at)S.add(iso(new Date(n.at)))}));return S}
+function streak(S){const d=new Date();if(!S.has(iso(d)))d.setDate(d.getDate()-1);let n=0;
+  for(let k=0;k<500;k++){const w=d.getDay();if(w===0||w===6){d.setDate(d.getDate()-1);continue}if(!S.has(iso(d)))break;n++;d.setDate(d.getDate()-1)}return n}
+function dueList(L){return L.filter(relanceDue).sort((a,b)=>{const ta=relInfo(a).t==="chaud"?0:1,tb=relInfo(b).t==="chaud"?0:1;return ta-tb||mt(b)-mt(a)})}
+function renderScore(){
+  const el=$("#score");if(!loaded||!account){el.hidden=true;return}
+  const O=scopeOpts();if(scope===null||!O.some(o=>o[0]===scope))scope=myChif()&&O.some(o=>o[0]===myChif())?myChif():O[0][0];
+  const L=scopeDocs(),T=totals(L),mc=myChif();
+  const title=scope?(scope===mc?"Mon suivi":"Suivi de "+scope):"Suivi de l'équipe";
+  const pc=x=>T.c?Math.round(x/T.c*100):0;
+  const due=dueList(L),dueMt=due.reduce((a,d)=>a+mt(d),0),td=today();
+  const doneToday=L.reduce((a,d)=>a+(d.notes||[]).filter(n=>isRel(n)&&n.at&&iso(new Date(n.at))===td).length,0);
+  const st=streak(relDays(L));
+  const sleep=L.filter(d=>d.statut==="envoye"&&days(d.relanceAt||d.envoyeAt)>30);
+  const now=new Date(),bigM=L.filter(d=>d.statut==="signe"&&d.closedAt&&new Date(d.closedAt).getMonth()===now.getMonth()&&new Date(d.closedAt).getFullYear()===now.getFullYear()).sort((a,b)=>mt(b)-mt(a))[0];
+  const next=L.filter(d=>d.statut==="envoye").map(d=>[relInfo(d).nx,d]).filter(x=>x[0]).sort((a,b)=>a[0].localeCompare(b[0]))[0];
+  let rb;
+  if(due.length)rb=`<div class="relbox"><span class="big" aria-hidden="true">🎯</span><div><h3>${due.length} relance${due.length>1?"s":""} à faire · ${eur0(dueMt)} HT en jeu</h3><p>${doneToday?doneToday+" déjà faite"+(doneToday>1?"s":"")+" aujourd'hui, on continue !":"Un appel, un clic : le résultat est noté et la prochaine relance se cale toute seule."}</p><div class="prog"><i style="width:${Math.round(doneToday/(doneToday+due.length)*100)}%"></i></div></div><button class="btn primary" type="button" data-seance>▶ Lancer la séance</button></div>`;
+  else if(doneToday)rb=`<div class="relbox ok"><span class="big" aria-hidden="true">✅</span><div><h3>Relances du jour terminées : ${doneToday} appel${doneToday>1?"s":""}</h3><p>Bravo. ${next?"Prochaine relance le "+fdate(next[0])+" ("+esc(next[1].client)+").":""}</p><div class="prog"><i style="width:100%"></i></div></div><span></span></div>`;
+  else rb=`<div class="relbox calm"><span class="big" aria-hidden="true">😎</span><div><h3>Aucune relance aujourd'hui</h3><p>${next?"Prochaine relance le "+fdate(next[0])+" : "+esc(next[1].client)+(mt(next[1])?" ("+eur0(mt(next[1]))+")":"")+".":"Aucun devis en attente de réponse."}</p></div><span></span></div>`;
+  const badges=[];
+  if(st>=2)badges.push(`<span class="chip hot" title="Jours ouvrés d'affilée avec au moins une relance">🔥 ${st} jours de relances d'affilée</span>`);
+  if(T.chaud)badges.push(`<span class="chip hot" title="Devis en attente notés « chaud »">🔥 ${eur0(T.chaud)} de devis chauds</span>`);
+  if(bigM)badges.push(`<span class="chip ok">🏆 Plus gros signé du mois : ${eur0(mt(bigM))} · ${esc(bigM.client)}</span>`);
+  if(sleep.length)badges.push(`<button class="chip warn" type="button" data-sleep title="Lancer une séance sur ces devis">💤 ${sleep.length} devis sans nouvelles depuis 30 j (${eur0(sleep.reduce((a,d)=>a+mt(d),0))})</button>`);
+  el.innerHTML=`<div class="score-h"><h2>${esc(title)}</h2><div class="ctl">
+      ${O.length>1?`<select id="sc-who" aria-label="Personne">${O.map(o=>`<option value="${esc(o[0])}"${o[0]===scope?" selected":""}>${esc(o[1])}</option>`).join("")}</select>`:""}
+      <select id="sc-per" aria-label="Période">${Object.entries({mois:"Ce mois-ci",annee:"Cette année",m12:"12 derniers mois"}).map(([k,v])=>`<option value="${k}"${k===per?" selected":""}>${v}</option>`).join("")}</select></div></div>
+    <div class="tot">
+      <div class="tt"><small>Chiffré</small><b>${eur0(T.c)}</b><span>${T.nc} devis envoyé${T.nc>1?"s":""} ${PER[per]}</span></div>
+      <div class="tt s"><small>Signé</small><b>${eur0(T.s)}</b><span>${T.ns} devis · ${pc(T.s)} % du chiffré</span></div>
+      <div class="tt r"><small>Reste à signer</small><b>${eur0(T.r)}</b><span>${T.nr} devis en attente</span></div>
+      <div class="tt p"><small>Perdu</small><b>${eur0(T.p)}</b><span>${T.np} devis · ${pc(T.p)} %</span></div>
+    </div>
+    ${T.c?`<div class="split" role="img" aria-label="Répartition du chiffré : ${pc(T.s)} % signé, ${pc(T.r)} % en attente, ${pc(T.p)} % perdu"><i style="width:${T.s/T.c*100}%;background:var(--ok)"></i><i style="width:${T.r/T.c*100}%;background:var(--blue)"></i><i style="width:${T.p/T.c*100}%;background:var(--gray)"></i></div>
+    <div class="legend"><span><i style="background:var(--ok)"></i>Signé ${pc(T.s)} %</span><span><i style="background:var(--blue)"></i>En attente ${pc(T.r)} %</span><span><i style="background:var(--gray)"></i>Perdu ${pc(T.p)} %</span></div>`:""}
+    ${T.sans?`<div class="warnline">⚠️ ${T.sans} devis sans montant ${PER[per]} : ils ne comptent pas dans les totaux. Ouvre-les pour saisir le montant HT.</div>`:""}
+    ${rb}
+    ${badges.length?`<div class="badges">${badges.join("")}</div>`:""}`;
+  el.hidden=false;
+}
+$("#score").addEventListener("change",e=>{if(e.target.id==="sc-who"){scope=e.target.value;ls("scope",scope);renderScore()}if(e.target.id==="sc-per"){per=e.target.value;ls("per",per);renderScore()}});
+$("#score").addEventListener("click",e=>{
+  if(e.target.closest("[data-seance]"))openSeance(dueList(scopeDocs()),"Séance de relances");
+  if(e.target.closest("[data-sleep]"))openSeance(scopeDocs().filter(d=>d.statut==="envoye"&&days(d.relanceAt||d.envoyeAt)>30).sort((a,b)=>mt(b)-mt(a)),"Devis endormis");
+});
+
+/* =================== Séance de relances =================== */
+let SE=null;
+function boom(){try{if(matchMedia("(prefers-reduced-motion: reduce)").matches)return}catch(e){}
+  const b=document.createElement("div");b.className="boom";const E=["🎉","✨","💶","🥳","🎊","⭐"];
+  for(let i=0;i<34;i++){const s=document.createElement("span");s.textContent=E[i%E.length];s.style.left=Math.random()*100+"%";s.style.animationDelay=Math.random()*.6+"s";b.appendChild(s)}
+  document.body.appendChild(b);setTimeout(()=>b.remove(),2800)}
+function openSeance(list,title){list=list.filter(d=>d.statut==="envoye");if(!list.length){toast("Rien à relancer pour l'instant");return}
+  SE={q:list.map(d=>d.id),i:0,done:0,won:0,wonMt:0,lost:0,skip:0,o:"",title};seRender()}
+function seClose(){SE=null;seRender();render()}
+function seRender(){
+  const box=$("#seance");
+  if(!SE){box.hidden=true;box.innerHTML="";document.body.style.overflow="";return}
+  document.body.style.overflow="hidden";box.hidden=false;box.scrollTop=0;
+  const tot=SE.q.length;
+  if(SE.i>=tot){
+    const L=scopeDocs(),nx=L.filter(d=>d.statut==="envoye").map(d=>relInfo(d).nx).filter(Boolean).sort()[0];
+    box.innerHTML=`<div class="se-in"><div class="se-card se-end"><span class="big" aria-hidden="true">${SE.won?"🏆":SE.done?"💪":"👋"}</span><h2>${SE.won?"Belle séance !":SE.done?"Séance terminée":"À plus tard"}</h2>
+      <div class="se-sum"><div><b>${SE.done}</b><span>relance${SE.done>1?"s":""} faite${SE.done>1?"s":""}</span></div><div><b>${SE.won}</b><span>signé${SE.won>1?"s":""}${SE.wonMt?" · "+eur0(SE.wonMt):""}</span></div><div><b>${SE.lost}</b><span>perdu${SE.lost>1?"s":""}</span></div>${SE.skip?`<div><b>${SE.skip}</b><span>passé${SE.skip>1?"s":""}</span></div>`:""}</div>
+      <p class="hint">${nx?"Prochaine relance prévue le "+fdate(nx)+".":"Plus aucun devis en attente."}</p>
+      <button class="btn primary" type="button" data-sequit>Retour au suivi</button></div></div>`;
+    box.querySelector("[data-sequit]").addEventListener("click",seClose);return}
+  const d=docs.find(x=>x.id===SE.q[SE.i]);
+  if(!d||d.statut!=="envoye"){SE.i++;return seRender()}
+  const r=relInfo(d),hist=(d.notes||[]).filter(n=>!/^📎/.test(n.text||"")).slice(-3).reverse();
+  SE.o="";
+  box.innerHTML=`<div class="se-in">
+    <div class="se-top"><div><div class="eyebrow">${esc(SE.title)} · ${SE.i+1} / ${tot}</div><div class="prog"><i style="width:${SE.i/tot*100}%"></i></div></div><button class="btn small" type="button" data-sequit>Quitter</button></div>
+    <article class="se-card">
+      <div class="c-head"><span class="chip ${esc(d.societe)}">${d.societe==="chassaing"?"Chassaing":"Artik"}</span><span class="ref">${esc(d.ref)}</span>${d.chiffreur?`<span class="chip">${esc(d.chiffreur)}</span>`:""}${d.metier?`<span class="chip line">${esc(d.metier)}</span>`:""}</div>
+      <h2>${esc(d.client)}</h2>
+      <div class="se-mt">${mt(d)?eur(mt(d)):'<span class="chip warn">Montant non saisi</span>'}</div>
+      <div class="c-sub">Envoyé ${ago(d.envoyeAt)}${r.n?" · déjà relancé "+r.n+" fois":" · première relance"}${d.commune?" · "+esc(d.commune):""}</div>
+      <div class="c-obj" style="-webkit-line-clamp:4">${esc(d.objet)}</div>
+      ${d.contact||d.tel?`<div class="se-tel">${d.contact?`<span>👤 ${esc(d.contact)}</span>`:""}${d.tel?`<span class="copyable">📞 ${esc(d.tel)}</span><button class="btn small" type="button" data-copy="${esc(d.tel)}">Copier</button>`:""}</div>`:""}
+      ${d.email?`<div class="c-sub copyable">✉️ ${esc(d.email)}</div>`:""}
+      ${hist.length?`<div class="se-hist">${hist.map(n=>`<div><small>${esc(n.by)} · ${n.at?fdate(n.at):""}</small><br>${esc(n.text)}</div>`).join("")}</div>`:""}
+    </article>
+    <fieldset><legend>Comment tu le sens ?</legend>${seg("se-t",Object.entries(TEMPS).map(([k,v])=>[k,v[0]+" "+v[1]]),r.t||"tiede")}</fieldset>
+    <fieldset><legend>Résultat de l'appel</legend>
+      <div class="outs" id="se-out">
+        <button class="out" type="button" data-o="nr" aria-pressed="false"><em>📵</em><span>Pas de réponse<small>on rappelle dans 2 jours</small></span></button>
+        <button class="out" type="button" data-o="ref" aria-pressed="false"><em>💬</em><span>Il réfléchit<small>tu choisis la date de rappel</small></span></button>
+        <button class="out win" type="button" data-o="signe" aria-pressed="false"><em>✅</em><span>Signé !<small>on passe en Signés</small></span></button>
+        <button class="out lose" type="button" data-o="perdu" aria-pressed="false"><em>❌</em><span>Perdu<small>on note pourquoi</small></span></button>
+      </div>
+      <div id="se-more" class="grid2"></div>
+      <label class="field"><span>Ce qu'il a dit (facultatif)</span><input type="text" id="se-note" placeholder="ex. attend l'accord de son associé, rappeler après le 15"></label>
+    </fieldset>
+    <div class="err" id="se-err" hidden></div>
+    <div class="actions"><button class="btn" type="button" data-seskip>Passer pour l'instant</button><button class="btn primary" type="button" id="se-ok" disabled>Valider et suivant →</button></div>
+  </div>`;
+  bindSeg(box);
+  box.querySelectorAll("[data-sequit]").forEach(b=>b.addEventListener("click",seClose));
+  box.querySelector("[data-seskip]").addEventListener("click",()=>{SE.skip++;SE.i++;seRender()});
+  const cp=box.querySelector("[data-copy]");if(cp)cp.addEventListener("click",()=>{const v=cp.dataset.copy;
+    (navigator.clipboard?navigator.clipboard.writeText(v):Promise.reject()).then(()=>toast("Numéro copié")).catch(()=>{const s=box.querySelector(".se-tel .copyable");if(s){const rg=document.createRange();rg.selectNodeContents(s);const se=getSelection();se.removeAllRanges();se.addRange(rg)}toast("Numéro sélectionné : fais Copier")})});
+  $("#se-out").addEventListener("click",e=>{const b=e.target.closest("[data-o]");if(!b)return;SE.o=b.dataset.o;
+    $("#se-out").querySelectorAll("[data-o]").forEach(x=>x.setAttribute("aria-pressed",x===b));$("#se-err").hidden=true;
+    const m=$("#se-more");
+    if(SE.o==="nr")m.innerHTML=`<label class="field"><span>Prochaine relance</span><input type="date" id="se-nx" value="${addWorkDays(2)}" min="${addWorkDays(0)}"></label>`;
+    else if(SE.o==="ref")m.innerHTML=`<label class="field"><span>On le rappelle le</span><input type="date" id="se-nx" value="${addWorkDays(5)}" min="${addWorkDays(0)}"></label>`;
+    else if(SE.o==="signe"){m.innerHTML=`<label class="field"><span>Montant signé HT (€) <em>*</em></span><input type="number" id="se-mt" min="0" step="1" value="${mt(d)||""}"></label>`;const tb=box.querySelector('#se-t [data-v="chaud"]');if(tb)box.querySelectorAll("#se-t button").forEach(x=>x.setAttribute("aria-pressed",x===tb))}
+    else m.innerHTML=`<label class="field"><span>Pourquoi perdu ? <em>*</em></span><select id="se-perte">${["","Prix","Délai","Concurrent","Projet abandonné","Pas de réponse","Autre"].map(x=>`<option>${x}</option>`).join("")}</select></label><label class="field"><span>Précision</span><input type="text" id="se-perte2" placeholder="ex. concurrent 15 % moins cher"></label>`;
+    $("#se-ok").disabled=false;$("#se-ok").textContent=SE.o==="signe"?"Valider le signé 🎉":"Valider et suivant →"});
+  $("#se-ok").addEventListener("click",()=>seSave(d));
+}
+async function seSave(d){
+  const o=SE.o,err=m=>{$("#se-err").textContent=m;$("#se-err").hidden=false;toast(m,true)};
+  if(!o)return err("Choisis le résultat de l'appel.");
+  const t=segVal("se-t")||"tiede",txt=$("#se-note").value.trim(),now=new Date().toISOString(),num=relInfo(d).n+1;
+  const notes=[...(d.notes||[])],patch={relanceAt:now};let won=0;
+  if(o==="nr"||o==="ref"){const nx=$("#se-nx").value;if(!nx||nx<today())return err("Choisis une date de rappel (aujourd'hui ou plus tard).");
+    notes.push({...note(`📞 Relance n°${num} : ${o==="nr"?"pas de réponse":"il réfléchit"}${txt?" · "+txt:""}. Rappel prévu le ${fdate(nx)}.`),k:"rel",res:o,nx,t})}
+  else if(o==="signe"){const m=Number($("#se-mt").value);if(!(m>0))return err("Indique le montant signé HT.");
+    patch.statut="signe";patch.closedAt=now;patch.montant=m;won=m;
+    notes.push({...note(`📞 Relance n°${num} : signé !${txt?" · "+txt:""}`),k:"rel",res:o,t:"chaud"});notes.push(note("Statut : Signé."))}
+  else{const mp=$("#se-perte").value,mp2=$("#se-perte2").value.trim();if(!mp)return err("Indique pourquoi le devis est perdu.");if(mp==="Autre"&&!mp2)return err("Avec « Autre », précise la raison.");
+    patch.statut="perdu";patch.closedAt=now;patch.motifPerte=mp+(mp2?" : "+mp2:"");
+    notes.push({...note(`📞 Relance n°${num} : perdu (${patch.motifPerte})${txt?" · "+txt:""}`),k:"rel",res:o,t});notes.push(note("Statut : Perdu ("+patch.motifPerte+")."))}
+  patch.notes=notes;
+  const b=$("#se-ok");b.disabled=true;b.textContent="Enregistrement…";
+  const ok=await save(d.id,patch,o==="signe"?"Signé ! Bravo 🎉":o==="perdu"?"Noté, on passe au suivant":"Relance notée");
+  if(!ok){b.disabled=false;b.textContent="Réessayer";return}
+  SE.done++;if(o==="signe"){SE.won++;SE.wonMt+=won;boom()}if(o==="perdu")SE.lost++;
+  SE.i++;seRender();
+}
+document.addEventListener("keydown",e=>{if(e.key==="Escape"&&SE&&$("#overlay").hidden)seClose()});
 
 render();fillSelects();start();
 })();
