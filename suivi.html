@@ -333,6 +333,17 @@ button.badge{border:0;cursor:pointer;font:inherit;font-size:12px;font-weight:700
 .fw[aria-pressed=true] b{color:inherit}
 .fltx{border:0;background:none;color:var(--c1);font:inherit;font-size:13px;font-weight:600;cursor:pointer;text-decoration:underline}
 @media (max-width:600px){.flt-r select{flex:1 1 45%}}
+.prof{display:flex;flex-wrap:wrap;gap:6px;align-items:center;font-size:13.5px}
+.prof>span{color:var(--muted);font-weight:600;margin-right:2px}
+.pc{border:1px dashed var(--line);background:var(--surface);border-radius:999px;padding:6px 12px;font:inherit;font-size:13.5px;font-weight:600;cursor:pointer;color:var(--muted)}
+.pc[aria-pressed=true]{border:1px solid var(--pc,var(--c1));background:color-mix(in srgb,var(--pc,var(--c1)) 14%,var(--surface));color:var(--ink)}
+.reu{display:flex;flex-wrap:wrap;gap:10px;align-items:center;border:1px solid var(--line);border-radius:12px;padding:10px 12px;background:var(--surface)}
+.reu .big{font-size:26px}.reu b{font-size:15px}.reu .sub{font-size:13px;color:var(--muted)}
+.reu .grow{flex:1 1 200px;min-width:0}
+.fin5 .fg{font-size:11.5px;letter-spacing:.08em;text-transform:uppercase;font-weight:700;color:var(--muted);margin-top:6px}
+.fin5 label small{color:var(--muted);font-size:12.5px}
+.fin5 [data-fin5ok]:disabled{opacity:.5;cursor:not-allowed;filter:grayscale(.4)}
+.fin5 .lk{border:0;background:none;color:var(--c1);font:inherit;font-size:12.5px;font-weight:600;cursor:pointer;text-decoration:underline;padding:0;margin-left:4px}
 </style>
 </head>
 <body>
@@ -1371,7 +1382,7 @@ function stepsHTML(c,click){const e=etapeOf(c);
   return `<div class="esteps${click?" click":""}" role="group" aria-label="Étapes du chantier">${ETAPES.map(([ic,l],i)=>click
     ?`<button type="button" class="es${i<=e?" on":""}${i===e?" cur":""}" data-etape="${esc(c.id)}|${i}" aria-pressed="${i===e}" title="${l}"><em aria-hidden="true">${ic}</em><small>${l}</small></button>`
     :`<span class="es${i<=e?" on":""}${i===e?" cur":""}"><em aria-hidden="true">${ic}</em><small>${l}</small></span>`).join("")}</div>`}
-function ccBadges(c,k){const b=[];
+function ccBadges(c,k){const b=[],p=c.prof||{};if(p.ao||p.moe)b.push(`<span class="badge" title="${[p.ao?"Appel d'offres":"",p.moe?"Maîtrise d'œuvre":""].filter(Boolean).join(" · ")}">${p.ao?"🏛️":""}${p.moe?"🧑‍💼":""}</span>`);
   if(!k.hv)b.push('<span class="badge warn">⏱️ heures vendues à saisir</span>');
   else{const pc=Math.round(k.conso/k.hv*100);b.push(`<span class="badge ${pc>100?"bad":pc>=80?"warn":"go"}" title="Heures passées / heures vendues">${pc>100?"🔥":pc>=80?"⚠️":"✅"} ${pc} % des heures</span>`)}
   if(!c.orgId)b.push('<span class="badge warn" title="Ouvre la fiche pour relier le client Organilog">🔗 à relier à Organilog</span>');
@@ -1439,7 +1450,7 @@ setInterval(()=>{if(document.hidden)return;sigSync();orgSync()},5*60e3);
 
 /* ---- fiche : étapes, lien Organilog, fin de chantier ---- */
 function afterSheet(c,k){const head=document.querySelector("#sheet .sh-h");if(!head||TERRAIN)return;
-  const soc=c.orgSoc||(/chassaing/i.test(c.societe||"")?"chassaing":"artik"),f5=c.fin5||{},nOk=FIN5.filter(([key])=>f5[key]).length;
+  const soc=c.orgSoc||(/chassaing/i.test(c.societe||"")?"chassaing":"artik");
   const sug=!c.orgId?orgMatch(c.client,soc):null;
   const o=ORGH[c.id];
   const html=`<div class="simple" style="--pc:${CHG[c.charge]||"var(--c1)"}">
@@ -1447,9 +1458,9 @@ function afterSheet(c,k){const head=document.querySelector("#sheet .sh-h");if(!h
     <div class="orgl">${c.orgId?`⚡ Heures lues dans Organilog sur le client <b>${esc(c.orgNom||c.orgId)}</b>${o?` : <b>${H(o.h)}</b> sur ${o.n} pointage${o.n>1?"s":""}${Object.keys(o.by).length?" ("+Object.entries(o.by).sort((a,b)=>b[1]-a[1]).map(([n,h])=>esc(n.split(" ")[0])+" "+H(h)).join(", ")+")":""}`:" (lecture en cours…)"} · depuis ${esc(fd(c.debut||c.creeLe)||"60 jours")} <button class="btn small" type="button" data-orgun="${esc(c.id)}">Changer</button>`
       :`🔗 Client Organilog <input list="org-cli" id="org-in" placeholder="Nom du client dans Organilog" value="${esc(sug?sug.title:"")}"><datalist id="org-cli">${(ORGCLI[soc]||[]).map(x=>`<option value="${esc(x.title)}"></option>`).join("")}</datalist><button class="btn small primary" type="button" data-orglink="${esc(c.id)}">Relier</button><span class="hint">Les heures des techs sur ce client remplissent la jauge toute seules (SAV et maintenance écartés).</span>`}
       ${ORGERR?`<span class="badge bad">Organilog : ${esc(ORGERR)}</span>`:""}</div>
-    ${c.statut!=="terminé"?`<div class="fin5" id="fin5"><h3>🏁 Fin de chantier <small class="hint">${nOk} / 5</small></h3><div class="prog"><i style="width:${nOk/5*100}%"></i></div>
-      ${FIN5.map(([key,l])=>`<label><input type="checkbox" data-fin5="${key}"${f5[key]?" checked":""}> ${l}</label>`).join("")}
-      <div style="display:flex;justify-content:flex-end"><button class="btn primary" type="button" data-fin5ok ${nOk<5?"disabled":""}>${nOk<5?"Coche les 5 cases pour terminer":"🎉 Terminer le chantier"}</button></div></div>`:""}
+    ${profHTML(c)}
+    ${reuHTML(c)}
+    ${c.statut!=="terminé"?finHTML(c):""}
   </div>`;
   head.insertAdjacentHTML("afterend",html);
   if(!c.orgId&&!ORGCLI[soc])orgClients(soc).then(()=>{if(open===c.id&&!document.querySelector("#org-in:focus"))renderSheet()}).catch(e=>{ORGERR=e.message||String(e)})}
@@ -1476,13 +1487,46 @@ document.addEventListener("click",async e=>{
   const nx=e.target.closest("[data-nsko]");if(nx){e.stopPropagation();if(!nx.dataset.armed){nx.dataset.armed=1;nx.textContent="Sûr ? On ne le suit pas";setTimeout(()=>{if(nx.isConnected){delete nx.dataset.armed;nx.textContent="Pas un chantier"}},4000);return}sigIgnore(nx.dataset.nsko);return}
 },true);
 document.addEventListener("change",async e=>{const f=e.target.closest&&e.target.closest("[data-fin5]");if(!f)return;const c=CH.find(x=>x.id===open);if(!c)return;
-  const fin5={...(c.fin5||{}),[f.dataset.fin5]:f.checked};try{await majChantier(c.id,{fin5});if(f.checked)boom(f,false);if(FIN5.every(([k])=>fin5[k]))toast("5 / 5 : tu peux terminer le chantier 🎉")}catch(_){}},true);
+  const fin5={...(c.fin5||{}),[f.dataset.fin5]:f.checked},L=finList(c);try{await majChantier(c.id,{fin5});if(f.checked)boom(f,false);if(L.every(x=>fin5[x[0]]))toast(L.length+" / "+L.length+" : tu peux terminer le chantier 🎉");else if(f.checked){const r=L.filter(x=>!fin5[x[0]]).length;toast(["Encore "+r+" et c'est bouclé 💪","Plus que "+r+" !","Bien joué, reste "+r][r%3])}}catch(_){}},true);
 document.addEventListener("keydown",e=>{if((e.key==="Enter"||e.key===" ")&&e.target.matches&&e.target.matches(".cc[role=button]")){e.preventDefault();e.target.click()}});
 
 document.addEventListener("input",e=>{if(e.target.id!=="flt-q")return;FLT.q=e.target.value;fltSave();const pos=e.target.selectionStart;render();const q=document.getElementById("flt-q");if(q){q.focus();try{q.setSelectionRange(pos,pos)}catch(_){}}});
 document.addEventListener("change",e=>{const m={"flt-ch":"ch","flt-soc":"soc","flt-et":"et","flt-tri":"tri"}[e.target.id];if(!m)return;FLT[m]=e.target.value;fltSave();render()});
 document.addEventListener("click",e=>{const w=e.target.closest("[data-fltw]");if(w){const id=w.dataset.fltw;FLT.w=FLT.w.includes(id)?FLT.w.filter(x=>x!==id):[...FLT.w,id];fltSave();render();return}
   if(e.target.closest("[data-fltreset]")){FLT={q:"",ch:"",soc:"",et:"",w:[],tri:FLT.tri};fltSave();render()}});
+
+/* ---- profil du chantier → fin de chantier adaptée, DOE, réunions ---- */
+var PROF=[["ao","🏛️ Appel d'offres"],["moe","🧑‍💼 Maîtrise d'œuvre"],["plans","📐 Plans à faire"],["doe","📚 DOE demandé"]];
+function profOf(c){const p=c.prof||{};return {ao:!!p.ao,moe:!!p.moe,plans:!!p.plans,doe:p.doe!==undefined?!!p.doe:!!(p.ao||p.moe)}}
+function finList(c){const p=profOf(c),L=[];
+  L.push(["mes","🔧 Technique","Mise en service faite, réglages notés"],["fluide","🔧 Technique","Fluide déclaré sur FI 360","ou sans objet"],["garantie","🔧 Technique","Garantie fabricant enregistrée","ou sans objet"]);
+  if(p.plans)L.push(["plans","📁 Documents","Plans de récolement à jour","le « tel que construit »"]);
+  if(p.doe)L.push(["doe","📁 Documents","DOE remis","plans, fiches techniques, notices, PV d'essais, attestation fluide"]);
+  if(p.moe)L.push(["opr","🤝 Réception","OPR faites et réserves levées","avec la maîtrise d'œuvre"]);
+  L.push(["pv","🤝 Réception","PV de réception signé"]);
+  L.push(["facture","💶 Argent","Facture finale faite dans Organilog"]);
+  if(p.ao)L.push(["dgd","💶 Argent","Décompte final (DGD) envoyé","et retenue de garantie suivie"]);
+  return L}
+function profHTML(c){if(c.statut==="terminé")return "";const p=profOf(c);
+  return `<div class="prof" role="group" aria-label="Type de chantier"><span>Ce chantier, c'est :</span>${PROF.map(([k,l])=>`<button type="button" class="pc" data-prof="${k}" aria-pressed="${p[k]}">${l}</button>`).join("")}</div>`}
+function reuHTML(c){const L=(typeof RE!=="undefined"?RE:[]).filter(m=>m.ch===c.id).sort((a,b)=>String(b.date).localeCompare(a.date)),p=profOf(c);
+  if(!L.length&&!p.moe&&!p.ao)return "";
+  const last=L[0],mod=L.reduce((a,m)=>a+(m.points||[]).filter(x=>x.t==="modif").length,0),ns=L.filter(m=>!m.locked&&!(m.pres||[]).some(x=>x.sig)).length;
+  return `<div class="reu"><span class="big" aria-hidden="true">🤝</span><div class="grow"><b>${L.length?L.length+" réunion"+(L.length>1?"s":"")+" de chantier":"Pas encore de réunion de chantier"}</b>
+    <div class="sub">${L.length?"Dernière le "+fd(last.date)+(mod?" · "+mod+" modification"+(mod>1?"s":"")+" notée"+(mod>1?"s":""):"")+(ns?" · "+ns+" à faire signer":" · toutes signées ✅"):"Avec une maîtrise d'œuvre, on garde une trace de chaque réunion : présents, décisions, modifications, signatures."}</div></div>
+    ${L.length?`<button class="btn small" type="button" data-xgo="reunions">Voir</button>`:""}<button class="btn small primary" type="button" data-reunew>➕ Nouvelle réunion</button></div>`}
+function finHTML(c){const L=finList(c),f5=c.fin5||{},n=L.filter(x=>f5[x[0]]).length,N=L.length,docs=(c.docs||[]).length;let g="";
+  return `<div class="fin5" id="fin5"><h3>🏁 Fin de chantier <small class="hint">${n} / ${N}${n===N?" · tout est bouclé":""}</small></h3><div class="prog"><i style="width:${n/N*100}%"></i></div>
+    ${L.map(([k,gr,l,sub])=>{const h=gr!==g?`<div class="fg">${gr}</div>`:"";g=gr;
+      return h+`<label><input type="checkbox" data-fin5="${k}"${f5[k]?" checked":""}><span>${esc(l)}${sub?` <small>· ${esc(sub)}</small>`:""}${k==="doe"?`<button type="button" class="lk" data-xgo="dossier">📁 Dossier (${docs} doc${docs>1?"s":""})</button>`:""}</span></label>`}).join("")}
+    <div style="display:flex;justify-content:flex-end"><button class="btn primary" type="button" data-fin5ok ${n<N?"disabled":""}>${n<N?"Encore "+(N-n)+" case"+(N-n>1?"s":"")+" à cocher":"🎉 Terminer le chantier"}</button></div></div>`}
+document.addEventListener("click",async e=>{
+  const pb=e.target.closest("[data-prof]");if(pb){e.stopPropagation();const c=CH.find(x=>x.id===open);if(!c)return;const p=profOf(c),k=pb.dataset.prof,v=!p[k];
+    const np={...(c.prof||{}),[k]:v};if((k==="ao"||k==="moe")&&v&&(c.prof||{}).doe===undefined)np.doe=true;
+    try{await majChantier(c.id,{prof:np});toast(v?{ao:"🏛️ Marché public : DOE et DGD ajoutés à la fin de chantier",moe:"🧑‍💼 Maîtrise d'œuvre : DOE, OPR et réunions ajoutés",plans:"📐 Plans de récolement ajoutés à la fin de chantier",doe:"📚 DOE ajouté à la fin de chantier"}[k]:"Retiré de la fin de chantier")}catch(_){}return}
+  const xg=e.target.closest("[data-xgo]");if(xg){e.stopPropagation();stab=xg.dataset.xgo;itemOpen=null;renderSheet();const n=document.querySelector("#sheet nav");if(n)n.scrollIntoView({block:"start",behavior:"smooth"});return}
+  const rn=e.target.closest("[data-reunew]");if(rn){e.stopPropagation();stab="reunions";itemOpen=null;renderSheet();setTimeout(()=>{const b=document.querySelector("#sheet [data-xmnew]");if(b)b.click();const n=document.querySelector("#sheet nav");if(n)n.scrollIntoView({block:"start",behavior:"smooth"})},30);return}
+},true);
 
 setTimeout(()=>{if(!loaded.c){loaded.c=1;render()}},8000);
 })();
