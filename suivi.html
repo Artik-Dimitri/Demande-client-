@@ -290,6 +290,39 @@ html.embed .wrap{padding-top:12px!important}
 html.embed header.top{margin-bottom:8px;min-height:0}
 </style>
 
+<style id="ludique">
+/* étapes façon suivi de colis */
+.esteps{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:4px;position:relative}
+.es{display:grid;justify-items:center;gap:2px;text-align:center;border:0;background:none;padding:4px 2px;border-radius:10px;font:inherit;color:var(--muted);position:relative;min-width:0}
+.es em{font-style:normal;font-size:17px;width:32px;height:32px;border-radius:50%;display:grid;place-items:center;background:var(--soft);filter:grayscale(1);opacity:.55;transition:transform .15s}
+.es small{font-size:10.5px;line-height:1.15;overflow-wrap:anywhere}
+.es.on em{background:color-mix(in srgb,var(--pc,var(--c1)) 22%,var(--surface));filter:none;opacity:1}
+.es.cur em{box-shadow:0 0 0 3px var(--pc,var(--c1));transform:scale(1.08)}
+.es.cur small{color:var(--ink);font-weight:700}
+.esteps.click .es{cursor:pointer}.esteps.click .es:hover em{transform:scale(1.15);opacity:1}
+.es+.es::before{content:"";position:absolute;top:19px;right:calc(50% + 18px);width:calc(100% - 32px);height:3px;border-radius:2px;background:var(--soft)}
+.es.on+.es.on::before{background:var(--pc,var(--c1))}
+.cc[role=button]:focus-visible{outline:2px solid var(--c1);outline-offset:2px}
+.badge.warn{background:var(--warnbg,#FBF0DD);color:var(--warn,#9A6512)}
+button.badge{border:0;cursor:pointer;font:inherit;font-size:12px;font-weight:700}
+/* devis signés à lancer */
+.newsig{border-top:4px solid var(--ok,#2C7A4C)}
+.ns{display:grid;grid-template-columns:minmax(0,1fr) auto auto auto;gap:10px;align-items:center;padding:10px 0;border-top:1px solid var(--line)}
+.ns:first-of-type{border-top:0}
+.ns b{font-size:16px}.ns .sub{font-size:13px;color:var(--muted)}
+.ns label{display:flex;gap:6px;align-items:center;font-size:13px;color:var(--muted);white-space:nowrap}
+.ns input{width:84px;padding:6px 8px;border:1px solid var(--line);border-radius:8px;background:var(--surface);color:var(--ink);font:inherit}
+@media (max-width:700px){.ns{grid-template-columns:minmax(0,1fr) auto}.ns label{grid-column:1/-1}}
+/* fiche : bandeau simple */
+.simple{display:grid;gap:12px;margin:0 0 14px}
+.orgl{display:flex;gap:8px;align-items:center;flex-wrap:wrap;font-size:13.5px}
+.orgl input{flex:1 1 220px;min-width:0;padding:7px 10px;border:1px solid var(--line);border-radius:8px;background:var(--surface);color:var(--ink);font:inherit}
+.fin5{background:var(--surface);border:1px solid var(--line);border-top:4px solid var(--c4);border-radius:14px;padding:12px 14px;display:grid;gap:8px}
+.fin5 h3{margin:0;font-family:var(--f-display);font-size:21px;display:flex;justify-content:space-between;gap:8px;align-items:center}
+.fin5 label{display:flex;gap:10px;align-items:center;font-size:14.5px;cursor:pointer}
+.fin5 input{width:20px;height:20px;accent-color:var(--ok,#2C7A4C)}
+.fin5 .prog{height:8px;border-radius:4px;background:var(--soft);overflow:hidden}.fin5 .prog i{display:block;height:100%;background:var(--ok,#2C7A4C);transition:width .3s}
+</style>
 </head>
 <body>
 <div class="brandline" aria-hidden="true"><i></i><i></i><i></i><i></i></div>
@@ -514,6 +547,24 @@ window.__planFin=async(c,fini)=>{
         await gx("PATCH",`/sites/${siteId}/lists/${planList}/items/${it.id}/fields`,{Valeur:JSON.stringify(n)});return true}}u=r["@odata.nextLink"]}
   return false};
 
+/* ---------- devis signés de la page « Demandes de devis » : deviennent des chantiers ---------- */
+window.__demandesSignees=async()=>{
+  let url=`/sites/${siteId}/lists?$select=id,displayName&$top=200`,L=null;
+  while(url&&!L){const r=await gx("GET",url);L=(r.value||[]).find(l=>l.displayName==="Demandes de devis");url=r["@odata.nextLink"]}
+  if(!L)return [];const out=[];
+  let u=`/sites/${siteId}/lists/${L.id}/items?$expand=fields&$top=999`;
+  while(u){const r=await gx("GET",u);(r.value||[]).forEach(it=>{const f=it.fields||{};if(f.Statut!=="signe")return;
+    out.push({ref:f.Reference||"",client:f.Title||"",objet:f.Demande||"",commune:f.Commune||"",adresse:f.Adresse||"",societe:f.Societe||"artik",charge:f.Chiffreur||"",ht:+f.MontantHT||0,metier:f.Metier||"",closedAt:f.DateCloture||""})});u=r["@odata.nextLink"]}
+  return out};
+/* ---------- heures pointées dans Organilog, par le relais (même relais que la page Heures) ---------- */
+const RELAIS="https://red-sun-fb1f.d-blin.workers.dev";
+window.__relais=async q=>{
+  const go=async force=>{const r=await msalApp.acquireTokenSilent({scopes:["User.Read"],account,forceRefresh:!!force});return fetch(RELAIS+"/?"+q,{headers:{Authorization:"Bearer "+r.idToken}})};
+  let r=await go(false);if(r.status===401)r=await go(true);
+  const j=await r.json().catch(()=>({}));
+  if(!r.ok)throw new Error(r.status===403?"ton adresse n'est pas autorisée dans le relais Organilog (ALLOWED_EMAILS)":r.status===401?"connexion Microsoft expirée, recharge la page":(j.error||"erreur "+r.status));
+  return j};
+
 /* ---------- démarrage ---------- */
 let ready=null;
 window.__planDB=()=>ready;
@@ -654,6 +705,11 @@ function demoJour(){const d=ymd(new Date());return [
 let db=null;
 try{db=window.__planDB?await window.__planDB():(window.claude&&window.claude.use?await window.claude.use("db"):null)}catch(e){db=null}
 let CH=[],FIL=[],JOUR=[],loaded={c:0,f:0,j:0};
+var ETAPES=[["📦","Commandé"],["📅","Planifié"],["🔨","En cours"],["❄️","Mis en service"],["🧾","Facturé"]];
+var SIG=[],IGN=[],sigRun=false,sigAt=0;
+var ORGH={},ORGERR="",ORGAT=0,orgRun=false,ORGCLI={},USERS={};
+var FIN5=[["pv","PV de réception signé par le client"],["mes","Mise en service faite, réglages notés"],["fluide","Fluide déclaré sur FI 360 (ou sans objet)"],["garantie","Garantie fabricant enregistrée (ou sans objet)"],["facture","Facture finale faite dans Organilog"]];
+var nrm=x=>String(x||"").normalize("NFD").replace(/[̀-ͯ]/g,"").toLowerCase().replace(/[^a-z0-9]+/g," ").trim();
 let open=null,stab="postes",tview=null,ttab="jour",me=ls("tech")||"Tech 1",itemOpen=null,titem=null,prepSec="",prepM="chambre_hotel";
 /* =====================================================================
    POINTAGE SUR SITE + MA JOURNÉE (côté technicien)
@@ -752,7 +808,7 @@ function calc(c){
   const tAll=!P.length&&c.def&&c.def.sections&&c.def.sections.length?pStat(allTasks(c)):null;
   const av=P.length?P.reduce((a,p)=>a+(+p.ht||0)*posteAv(c,p).p,0)/htP:tAll&&tAll.tot?tAll.p:(c.avManuel!=null&&c.avManuel!==""?Math.min(1,Math.max(0,+c.avManuel/100||0)):0);
   /* heuresAnte = heures déjà réalisées avant le suivi (reprises de la feuille de route) */
-  const conso=(+c.heuresAnte||0)+(c.heures||[]).reduce((a,x)=>a+(+x.h||0),0),hv=+c.heuresVendues||0;
+  const conso=(+c.heuresAnte||0)+(c.orgId&&ORGH[c.id]?ORGH[c.id].h:c.orgId&&c.heuresOrg!=null&&c.heuresOrg!==""?+c.heuresOrg:(c.heures||[]).reduce((a,x)=>a+(+x.h||0),0)),hv=+c.heuresVendues||0;
   /* avancement inconnu (pas de postes, pas d'avancement saisi) : on ne juge ni l'avance d'heures ni le « à facturer » */
   const avOk=P.length>0||!!(tAll&&tAll.tot)||(c.avManuel!=null&&c.avManuel!=="");
   const theo=avOk?hv*av:conso,ecart=theo-conso,reste=hv-conso;
@@ -779,7 +835,7 @@ function factGauge(k,c,noE){const pc=k.fact/c.ht*100,mk=k.realise/c.ht*100;
 var termOpen=false;document.addEventListener("toggle",e=>{if(e.target.classList&&e.target.classList.contains("termp"))termOpen=e.target.open},true);
 function termHTML(){const T=CH.filter(c=>c.statut==="terminé").sort((a,b)=>String(b.finLe||b.fin||"").localeCompare(String(a.finLe||a.fin||"")));if(!T.length)return"";
   const rows=T.map(c=>{const k=calc(c),pc=k.hv?Math.round(k.conso/k.hv*100):0,ach=c.ht?Math.round(k.achats/c.ht*100):0,raf=Math.max(0,(+c.ht||0)-k.fact);
-    return `<tr data-open="${c.id}"><td><b>${esc(c.client)}</b><div class="sub">${esc([c.objet,c.charge].filter(Boolean).join(" · "))}</div></td><td>${c.finLe||c.fin?fd(c.finLe||c.fin):"–"}</td><td class="num">${eur(c.ht)}</td><td class="num">${H(k.hv)}</td><td class="num">${H(k.conso)}</td><td class="num"><span class="badge ${pc<=100?"go":"bad"}">${pc} %</span></td><td class="num">${ach} %</td><td class="num">${raf>1?`<b style="color:var(--c4)">${eur(raf)}</b>`:"soldé"}</td></tr>`}).join("");
+    return `<tr data-open="${c.id}"><td><b>${esc(c.client)}</b><div class="sub">${esc([c.objet,c.charge].filter(Boolean).join(" · "))}</div></td><td>${c.finLe||c.fin?fd(c.finLe||c.fin):"–"}</td><td class="num">${eur(c.ht)}</td><td class="num">${H(k.hv)}</td><td class="num">${H(k.conso)}</td><td class="num"><span class="badge ${pc<=100?"go":"bad"}">${k.hv?(pc<=100?"🏆 ":"⚠️ "):""}${pc} %</span></td><td class="num">${ach} %</td><td class="num">${raf>1?`<b style="color:var(--c4)">${eur(raf)}</b>`:"soldé"}</td></tr>`}).join("");
   return `<details class="panel termp"${termOpen?" open":""}><summary><h2 style="display:inline">✅ Chantiers terminés <small>${T.length} · pour revenir dessus ou comparer</small></h2></summary>
    <div class="tblw"><table class="tterm"><thead><tr><th>Chantier</th><th>Fini le</th><th class="num">Vendu HT</th><th class="num">Heures vendues</th><th class="num">Heures passées</th><th class="num">Consommé</th><th class="num">Achats / HT</th><th class="num">Reste à facturer</th></tr></thead><tbody>${rows}</tbody></table></div>
    <p class="hint">Consommé = heures passées ÷ heures vendues : au-dessus de 100 %, le chantier a coûté plus d'heures que prévu. Un clic sur une ligne rouvre la fiche (bouton ↩️ Rouvrir si besoin).</p></details>`}
@@ -792,8 +848,9 @@ function renderBureau(){
   const svg=`<svg viewBox="0 0 ${W} ${Hh+40}" role="img" aria-label="CA restant à facturer par mois">${months.map((m,i)=>{let y=Hh;const parts=act.map((c,j)=>{const v=(out[i]||{})[c.id]||0;if(!v)return "";const h=v/mx*(Hh-26);y-=h;return `<rect x="${i*bw+bw*.18}" y="${y}" width="${bw*.64}" height="${Math.max(0,h-2)}" rx="6" fill="${PAL[j%4]}"><title>${esc(c.client)} : ${eur(v)}</title></rect>`}).join("");const tot=Object.values(out[i]||{}).reduce((a,b)=>a+b,0);
     return parts+(tot?`<text class="val" x="${i*bw+bw/2}" y="${y-6}" text-anchor="middle">${Math.round(tot/1000)} k€</text>`:"")+`<text class="lbl" x="${i*bw+bw/2}" y="${Hh+20}" text-anchor="middle">${m.toLocaleDateString("fr-FR",{month:"short"})}</text>`}).join("")}<line x1="0" x2="${W}" y1="${Hh}" y2="${Hh}" stroke="var(--line)"/></svg>`;
   $("#view").innerHTML=`
-  <section class="hero" style="--acc:var(--c3)"><span class="hic">📈</span><div class="htx"><h1>Suivi de chantier</h1><p>Vendu, consommé, acheté, facturé : où en est chaque chantier, en temps réel.</p></div><div class="hact">${isBoss()?`<button class="btn" type="button" data-imp>📥 Importer la feuille de route</button><input type="file" id="impf" accept=".xlsx,.xlsm" hidden>`:""}${isBoss()?`<button class="btn" type="button" data-muse>🏨 Dossier Hôtel de la Muse</button>`:""}${TERRAIN?"":`<button class="btn" type="button" data-syncplan title="Le lien se fait aussi tout seul à l'ouverture de la page">🔗 Mettre au planning les chantiers non transférés${(()=>{const n=window.__planLinked?CH.filter(c=>c.statut!=="terminé"&&!window.__planLinked.has(c.id)).length:0;return n?` <b class="nb">${n}</b>`:""})()}</button>`}<span class="trial">Organilog pas encore branché</span></div></section>
+  <section class="hero" style="--acc:var(--c3)"><span class="hic">📈</span><div class="htx"><h1>Suivi de chantier</h1><p>Vendu, consommé, acheté, facturé : où en est chaque chantier, en temps réel.</p></div><div class="hact">${isBoss()?`<button class="btn" type="button" data-imp>📥 Importer la feuille de route</button><input type="file" id="impf" accept=".xlsx,.xlsm" hidden>`:""}${isBoss()?`<button class="btn" type="button" data-muse>🏨 Dossier Hôtel de la Muse</button>`:""}${TERRAIN?"":`<button class="btn" type="button" data-syncplan title="Le lien se fait aussi tout seul à l'ouverture de la page">🔗 Mettre au planning les chantiers non transférés${(()=>{const n=window.__planLinked?CH.filter(c=>c.statut!=="terminé"&&!window.__planLinked.has(c.id)).length:0;return n?` <b class="nb">${n}</b>`:""})()}</button>`}<span class="trial">${window.__relais?"⚡ Heures Organilog branchées":"Organilog pas encore branché"}</span></div></section>
   ${IMP?impHTML():""}
+  ${newSigHTML()}
   <section class="tiles">
     <div class="tile"><span>Chantiers en cours</span><b>${act.filter(c=>c.statut==="en cours").length}</b><small>+ ${act.filter(c=>c.statut!=="en cours").length} à démarrer</small></div>
     <div class="tile"><span>Heures consommées / vendues</span><b>${H(hc)}</b><small>sur ${H(hv)} vendues · reste ${H(hv-hc)}</small></div>
@@ -805,13 +862,14 @@ function renderBureau(){
     <div class="panel"><h2>Remontées du terrain <small>${open_.length} à traiter</small></h2><div class="feed">${open_.length?open_.map(f=>filHTML(f,true)).join(""):'<p class="hint">Rien à traiter. 👌</p>'}</div></div>
   </div>
   <div class="panel"><h2>Chantiers <small>cliquez pour ouvrir la fiche</small></h2><div class="grid">${K.length?"":`<p class="hint">Aucun chantier pour l'instant.</p>`}${K.map(({c,k})=>`
-    <button type="button" class="cc" data-open="${c.id}" style="--pc:${CHG[c.charge]||"var(--c1)"}">
+    <div class="cc" role="button" tabindex="0" data-open="${c.id}" style="--pc:${CHG[c.charge]||"var(--c1)"}">
       <div class="h">${ringHTML(k.av,CHG[c.charge])}<div style="min-width:0"><h3>${esc(c.client)}</h3><div class="sub">${esc(c.objet)}</div><div class="sub">${esc([c.societe,c.charge,c.resp&&c.resp!==c.charge?"resp. "+c.resp:"",c.ref].filter(Boolean).join(" · "))} · ${c.statut==="à démarrer"?(c.debut?"démarre le "+fd(c.debut):"à démarrer"):(c.fin?"fin prévue "+fd(c.fin):"en cours")}</div></div></div>
+      ${stepsHTML(c,true)}
       ${heuresGauge(k)}${factGauge(k,c)}
-      <div class="ft">${window.__planLinked?(window.__planLinked.has(c.id)?'<span class="badge go" title="Relié au Planning chantiers">🏗️ au planning</span>':'<span class="badge bad">pas au planning</span>'):""}<span class="badge">🛒 Achats ${eur(k.achats)} · ${c.ht?Math.round(k.achats/c.ht*100):0} %</span>${FIL.filter(f=>f.ch===c.id&&f.statut!=="traite").length?`<span class="badge bad">📣 ${FIL.filter(f=>f.ch===c.id&&f.statut!=="traite").length} remontée(s)</span>`:""}${k.proj?`<span class="badge ${k.proj<=k.hv?"go":"bad"}">Projection fin ${H(k.proj)}</span>`:""}</div>
-    </button>`).join("")}</div></div>
+      <div class="ft">${ccBadges(c,k)}${window.__planLinked?(window.__planLinked.has(c.id)?'<span class="badge go" title="Relié au Planning chantiers">🏗️ au planning</span>':'<span class="badge bad">pas au planning</span>'):""}<span class="badge">🛒 Achats ${eur(k.achats)} · ${c.ht?Math.round(k.achats/c.ht*100):0} %</span>${FIL.filter(f=>f.ch===c.id&&f.statut!=="traite").length?`<span class="badge bad">📣 ${FIL.filter(f=>f.ch===c.id&&f.statut!=="traite").length} remontée(s)</span>`:""}${k.proj?`<span class="badge ${k.proj<=k.hv?"go":"bad"}">Projection fin ${H(k.proj)}</span>`:""}</div>
+    </div>`).join("")}</div></div>
   ${termHTML()}
-  <p class="hint">Les chantiers arriveront d'Organilog quand le lien sera branché : les heures viennent des interventions Organilog des techniciens sur le chantier, les achats des commandes du chantier, les situations des factures Organilog, et les heures vendues des lignes main-d'œuvre du devis.</p>`;
+  <p class="hint">Les devis signés de la page Demandes de devis arrivent en haut de cette page : on indique les heures vendues et le chantier est créé. Les heures passées sont lues dans Organilog (interventions des techniciens chez le client relié, hors SAV et maintenance). Achats et situations restent à saisir pour l'instant.</p>`;
 }
 function filHTML(f,showCh){const c=CH.find(x=>x.id===f.ch),T={materiel:["📦","Matériel","mat"],question:["❓","Question","q"],photo:["📷","Photo","ph"],info:["💬","Info",""]}[f.type]||["💬","Info",""];
   return `<div class="fi${f.statut==="traite"?" done":""}"><span class="fic">${T[0]}</span><div class="fx"><div><span class="chip ${T[2]}">${T[1]}</span>${f.urg==="demain"?' <span class="chip urg">pour demain</span>':""} ${showCh&&c?`<b>${esc(c.client)}</b>`:""}</div>
@@ -877,6 +935,7 @@ function renderSheet(){
     <div class="k"><span class="t">Heures · ${k.ecart>=0?"d'avance":"de retard"}</span><div class="v ${k.ecart>=0?"pos":"neg"}">${k.ecart>=0?"+":""}${H(k.ecart)}</div>${heuresGauge(k,1)}<div class="hint">reste ${H(k.reste)} sur ${H(k.hv)} vendues</div></div>
     <div class="k"><span class="t">À facturer maintenant</span><div class="v" style="color:var(--c4)">${eur(Math.max(0,k.aFact))}</div>${factGauge(k,c,1)}<div class="hint">achats ${eur(k.achats)} · ${c.ht?Math.round(k.achats/c.ht*100):0} % du HT</div></div></div>
    <nav class="stabs" role="tablist">${[["postes","📋 Postes"],["plan","🏠 Avancement"],["ordre","🧭 Ordre"],["heures","⏱️ Heures"],["achats","🛒 Achats"],["situations","🧾 Situations"],["fil","📣 Terrain",fo],["equipe","👷 Équipe et tâches"],["dossier","📁 Dossier"],["reunions","🤝 Réunions"],["prep","🛠️ Préparer"]].map(([key,l,n])=>`<button type="button" role="tab" data-stab="${key}" aria-selected="${stab===key}">${l}${n?`<span class="n">${n}</span>`:""}</button>`).join("")}</nav>${body}`;
+  afterSheet(c,k);
 }
 
 /* ---------- terrain ---------- */
@@ -1260,6 +1319,125 @@ document.addEventListener("change",async e=>{const c=curC();if(!c)return;const t
   if(t.id==="xd-f"){const files=[...t.files];t.value="";if(!files.length)return;await xupload(c,files,$("#xd-cat").value,$("#xd-vis").checked);return}
   if(xmeet&&/^xm-/.test(t.id)){const m=RE.find(x=>x.id===xmeet);if(m&&!m.locked&&!(m.pres||[]).some(p=>p.sig)){m.date=$("#xm-d").value||m.date;m.heure=$("#xm-h").value;m.lieu=$("#xm-l").value;await saveMeet(m)}}
 });
+
+/* =====================================================================
+   SIMPLE ET LUDIQUE : devis signés → chantier, étapes, heures Organilog, fin de chantier
+   ===================================================================== */
+
+
+
+function etapeOf(c){const e=c.etape;if(e!==undefined&&e!==null&&e!==""&&!isNaN(+e))return +e;return c.statut==="en cours"?2:-1}
+function stepsHTML(c,click){const e=etapeOf(c);
+  return `<div class="esteps${click?" click":""}" role="group" aria-label="Étapes du chantier">${ETAPES.map(([ic,l],i)=>click
+    ?`<button type="button" class="es${i<=e?" on":""}${i===e?" cur":""}" data-etape="${esc(c.id)}|${i}" aria-pressed="${i===e}" title="${l}"><em aria-hidden="true">${ic}</em><small>${l}</small></button>`
+    :`<span class="es${i<=e?" on":""}${i===e?" cur":""}"><em aria-hidden="true">${ic}</em><small>${l}</small></span>`).join("")}</div>`}
+function ccBadges(c,k){const b=[];
+  if(!k.hv)b.push('<span class="badge warn">⏱️ heures vendues à saisir</span>');
+  else{const pc=Math.round(k.conso/k.hv*100);b.push(`<span class="badge ${pc>100?"bad":pc>=80?"warn":"go"}" title="Heures passées / heures vendues">${pc>100?"🔥":pc>=80?"⚠️":"✅"} ${pc} % des heures</span>`)}
+  if(!c.orgId)b.push('<span class="badge warn" title="Ouvre la fiche pour relier le client Organilog">🔗 à relier à Organilog</span>');
+  else if(ORGH[c.id])b.push(`<span class="badge" title="Heures lues dans Organilog depuis ${esc(fd(c.debut||c.creeLe)||"le début")}">⚡ Organilog · ${ORGH[c.id].n} pointage${ORGH[c.id].n>1?"s":""}</span>`);
+  return b.join("")}
+
+/* ---- devis signés à lancer ---- */
+
+db.collection("params").onSnapshot(s=>{const d=s.docs.find(x=>x.id==="ddvus");IGN=(d&&d.data()&&d.data().refs)||[];if(loaded.c)render()},()=>{});
+async function sigSync(){if(TERRAIN||!window.__demandesSignees||sigRun)return;sigRun=true;
+  try{const L=await window.__demandesSignees();SIG=L.filter(d=>d.ref&&d.metier!=="Contrat d'entretien"&&(!d.closedAt||(Date.now()-new Date(d.closedAt))/864e5<=120));sigAt=Date.now();if(loaded.c)render()}catch(e){console.warn("signés",e)}finally{sigRun=false}}
+function sigPending(){return SIG.filter(d=>!IGN.includes(d.ref)&&!CH.some(c=>c.devisRef===d.ref)).sort((a,b)=>String(b.closedAt).localeCompare(String(a.closedAt)))}
+function newSigHTML(){if(TERRAIN)return "";const P=sigPending();if(!P.length)return "";
+  return `<section class="panel newsig"><h2>🆕 Devis signés à lancer en chantier <small>${P.length} · indique les heures vendues et c'est parti</small></h2>${P.map(d=>`<div class="ns">
+    <div style="min-width:0"><b>${esc(d.client)}</b><div class="sub">${esc([d.objet,d.charge,d.societe==="chassaing"?"Chassaing":"Artik",d.ht?eur(d.ht)+" HT":"",d.closedAt?"signé le "+fd(d.closedAt):""].filter(Boolean).join(" · "))}</div></div>
+    <label>Heures vendues <input type="number" min="0" step="0.5" inputmode="decimal" data-nsh="${esc(d.ref)}" placeholder="ex. 24"></label>
+    <button class="btn primary small" type="button" data-nsok="${esc(d.ref)}">🚀 Créer le chantier</button>
+    <button class="btn small" type="button" data-nsko="${esc(d.ref)}" title="SAV, petite vente… : on ne le suit pas en chantier">Pas un chantier</button></div>`).join("")}</section>`}
+function orgMatch(name,soc){const L=(ORGCLI[soc]||[]),n=nrm(name);if(!n)return null;
+  return L.find(x=>nrm(x.title)===n)||L.find(x=>{const t=nrm(x.title);return t&&t.length>3&&(t.includes(n)||n.includes(t))})||null}
+async function sigCreate(ref,btn){const d=SIG.find(x=>x.ref===ref);if(!d)return;const inp=document.querySelector(`[data-nsh="${CSS.escape(ref)}"]`),h=parseFloat(String(inp&&inp.value||"").replace(",","."));
+  if(!(h>0)){toast("Indique les heures vendues : c'est ce qui remplit la jauge");if(inp){inp.focus();inp.style.borderColor="var(--alert)"}return}
+  btn.disabled=true;const soc=d.societe==="chassaing"?"chassaing":"artik";
+  try{await orgClients(soc)}catch(e){}
+  const m=orgMatch(d.client,soc),id="dd-"+slug(ref);
+  const c={client:d.client,objet:d.objet,commune:d.commune,adresse:d.adresse,charge:d.charge,resp:"",societe:soc==="chassaing"?"Chassaing":"Artik",ref:"",devisRef:ref,ht:d.ht,tauxMO:0,heuresVendues:h,debut:"",fin:"",statut:"à démarrer",etape:"",equipe:[],postes:[],achats:[],situations:[],heures:[],avManuel:"",creeLe:ymd(new Date()),orgId:m?String(m.id):"",orgNom:m?m.title:"",orgSoc:soc};
+  try{await db.collection("chantiers").doc(id).set(c);boom(btn,true);toast("🚀 Chantier « "+d.client+" » créé"+(m?" et relié à Organilog":""));setTimeout(()=>orgSync(true),800)}
+  catch(e){btn.disabled=false;toast("Création impossible : "+(e.message||e))}}
+async function sigIgnore(ref){const refs=[...new Set([...IGN,ref])];IGN=refs;render();try{await db.collection("params").doc("ddvus").set({refs})}catch(e){toast("Pas enregistré")}}
+
+/* ---- heures Organilog ---- */
+
+async function orgClients(soc){if(ORGCLI[soc])return ORGCLI[soc];if(!window.__relais)return [];const r=await window.__relais("clients=1"+(soc==="chassaing"?"&soc=chassaing":""));ORGCLI[soc]=(r.clients||[]).filter(x=>x.title);return ORGCLI[soc]}
+var minOf=h=>{const m=/^(\d{1,2}):(\d{2})/.exec(h||"");return m?+m[1]*60+ +m[2]:NaN};
+async function orgSync(force){
+  if(TERRAIN||!window.__relais||orgRun||!loaded.c)return;
+  const L=CH.filter(c=>c.statut!=="terminé"&&c.orgId);if(!L.length){ORGH={};return}
+  if(!force&&Date.now()-ORGAT<10*60e3)return;orgRun=true;ORGAT=Date.now();
+  const t=new Date(),H2={};
+  try{for(const soc of [...new Set(L.map(c=>c.orgSoc||(/chassaing/i.test(c.societe||"")?"chassaing":"artik")))]){
+      const LL=L.filter(c=>(c.orgSoc||(/chassaing/i.test(c.societe||"")?"chassaing":"artik"))===soc),cli=new Set(LL.map(c=>String(c.orgId)));
+      const st0=LL.map(c=>c.debut||c.creeLe||"").filter(Boolean).sort()[0]||ymd(addD(t,-60));
+      let f=new Date(Math.max(new Date(st0+"T12:00"),addD(t,-300)));f.setHours(12,0,0,0);const ivs={};
+      while(ymd(f)<=ymd(t)){const to=addD(f,44)>t?t:addD(f,44),closed=ymd(to)<ymd(addD(t,-3)),key="sv-org-"+soc+"-"+ymd(f)+"_"+ymd(to);let j=null;
+        if(closed){try{j=JSON.parse(localStorage.getItem(key)||"null")}catch(e){}}
+        if(!j){const r=await window.__relais("from="+ymd(f)+"&to="+ymd(to)+(soc==="chassaing"?"&soc=chassaing":""));
+          j={iv:(r.interventions||[]).filter(i=>String(i.is_done)==="1"&&String(i.is_actif)!=="0").map(i=>({id:String(i.id),c:String(i.fk_client_id),u:String(i.fk_user_id),d:String(i.done_date||"").slice(0,10),a:String(i.done_hour_start||"").slice(0,5),b:String(i.done_hour_end||"").slice(0,5)})),
+             users:(r.users||[]).map(u=>[String(u.id),((u.prenom||"")+" "+(u.nom||"")).trim()||u.login||""])};
+          if(closed){try{localStorage.setItem(key,JSON.stringify(j))}catch(e){}}}
+        j.iv.forEach(i=>{if(cli.has(i.c))ivs[i.id+"~"+i.u]=i});(j.users||[]).forEach(([id,n])=>USERS[id]=n);
+        f=addD(to,1)}
+      /* on écarte les interventions SAV et Maintenance faites chez le même client */
+      const ids=[...new Set(Object.values(ivs).map(i=>i.id))],cats={};
+      try{for(let i=0;i<ids.length;i+=300){const r=await window.__relais("sav=cat&ids="+ids.slice(i,i+300).join(",")+(soc==="chassaing"?"&soc=chassaing":""));Object.assign(cats,r.cats||{})}}catch(e){}
+      const EX=new Set(["18409","18414"]);
+      LL.forEach(c=>{const st=c.debut||c.creeLe||"";let h=0,n=0;const by={};
+        Object.values(ivs).forEach(i=>{if(i.c!==String(c.orgId)||(st&&i.d<st))return;const ct=cats[i.id];if(ct&&EX.has(String(ct[0])))return;
+          let m=minOf(i.b)-minOf(i.a);if(!(m>0))return;h+=m/60;n++;const nm=USERS[i.u]||"?";by[nm]=(by[nm]||0)+m/60});
+        H2[c.id]={h,n,by}})}
+    ORGH=H2;ORGERR=""}
+  catch(e){ORGERR=e.message||String(e);console.warn("organilog",e)}
+  finally{orgRun=false;render()}}
+setTimeout(()=>{sigSync();orgSync(true)},2500);
+setInterval(()=>{if(document.hidden)return;sigSync();orgSync()},5*60e3);
+
+/* ---- fiche : étapes, lien Organilog, fin de chantier ---- */
+function afterSheet(c,k){const head=document.querySelector("#sheet .sh-h");if(!head||TERRAIN)return;
+  const soc=c.orgSoc||(/chassaing/i.test(c.societe||"")?"chassaing":"artik"),f5=c.fin5||{},nOk=FIN5.filter(([key])=>f5[key]).length;
+  const sug=!c.orgId?orgMatch(c.client,soc):null;
+  const o=ORGH[c.id];
+  const html=`<div class="simple" style="--pc:${CHG[c.charge]||"var(--c1)"}">
+    ${stepsHTML(c,true)}
+    <div class="orgl">${c.orgId?`⚡ Heures lues dans Organilog sur le client <b>${esc(c.orgNom||c.orgId)}</b>${o?` : <b>${H(o.h)}</b> sur ${o.n} pointage${o.n>1?"s":""}${Object.keys(o.by).length?" ("+Object.entries(o.by).sort((a,b)=>b[1]-a[1]).map(([n,h])=>esc(n.split(" ")[0])+" "+H(h)).join(", ")+")":""}`:" (lecture en cours…)"} · depuis ${esc(fd(c.debut||c.creeLe)||"60 jours")} <button class="btn small" type="button" data-orgun="${esc(c.id)}">Changer</button>`
+      :`🔗 Client Organilog <input list="org-cli" id="org-in" placeholder="Nom du client dans Organilog" value="${esc(sug?sug.title:"")}"><datalist id="org-cli">${(ORGCLI[soc]||[]).map(x=>`<option value="${esc(x.title)}"></option>`).join("")}</datalist><button class="btn small primary" type="button" data-orglink="${esc(c.id)}">Relier</button><span class="hint">Les heures des techs sur ce client remplissent la jauge toute seules (SAV et maintenance écartés).</span>`}
+      ${ORGERR?`<span class="badge bad">Organilog : ${esc(ORGERR)}</span>`:""}</div>
+    ${c.statut!=="terminé"?`<div class="fin5" id="fin5"><h3>🏁 Fin de chantier <small class="hint">${nOk} / 5</small></h3><div class="prog"><i style="width:${nOk/5*100}%"></i></div>
+      ${FIN5.map(([key,l])=>`<label><input type="checkbox" data-fin5="${key}"${f5[key]?" checked":""}> ${l}</label>`).join("")}
+      <div style="display:flex;justify-content:flex-end"><button class="btn primary" type="button" data-fin5ok ${nOk<5?"disabled":""}>${nOk<5?"Coche les 5 cases pour terminer":"🎉 Terminer le chantier"}</button></div></div>`:""}
+  </div>`;
+  head.insertAdjacentHTML("afterend",html);
+  if(!c.orgId&&!ORGCLI[soc])orgClients(soc).then(()=>{if(open===c.id&&!document.querySelector("#org-in:focus"))renderSheet()}).catch(e=>{ORGERR=e.message||String(e)})}
+
+/* les clics de la partie simple passent avant ceux de la fiche */
+document.addEventListener("click",async e=>{
+  const es=e.target.closest("[data-etape]");if(es&&es.dataset.etape){e.stopPropagation();e.preventDefault();
+    const [id,i]=es.dataset.etape.split("|"),c=CH.find(x=>x.id===id);if(!c)return;const n=+i,cur=etapeOf(c),v=n===cur?n-1:n;
+    const patch={etape:v};if(v>=2&&c.statut==="à démarrer")patch.statut="en cours";
+    try{await majChantier(id,patch);if(v>cur)boom(es,v===4);toast(v<0?"Étapes remises à zéro":ETAPES[v][0]+" "+ETAPES[v][1]+(v===4?" : coche la fin de chantier pour le ranger 🏁":""))}catch(_){}
+    if(v===4&&open!==id){open=id;stab="postes";renderSheet();$("#overlay").hidden=false;setTimeout(()=>{const f=document.getElementById("fin5");if(f)f.scrollIntoView({block:"center"})},50)}
+    return}
+  const fc=e.target.closest("[data-finch]");if(fc){e.stopPropagation();const f=document.getElementById("fin5");if(f){f.scrollIntoView({block:"center"});f.animate&&f.animate([{transform:"scale(1)"},{transform:"scale(1.02)"},{transform:"scale(1)"}],{duration:400})}return}
+  const ok=e.target.closest("[data-fin5ok]");if(ok){e.stopPropagation();const c=CH.find(x=>x.id===open);if(!c)return;ok.disabled=true;
+    try{await majChantier(c.id,{statut:"terminé",finLe:ymd(new Date()),etape:4,...(ORGH[c.id]?{heuresOrg:Math.round(ORGH[c.id].h*100)/100}:{})});let lie=false;if(window.__planFin){try{lie=await window.__planFin(c,true)}catch(_){}}
+      const k=calc({...c,statut:"terminé"});boom(document.body,true);
+      toast(k.hv?(k.conso<=k.hv?"🏆 « "+c.client+" » terminé dans les clous : "+H(k.hv-k.conso)+" de marge":"⚠️ « "+c.client+" » terminé, dépassé de "+H(k.conso-k.hv)):"✅ « "+c.client+" » terminé")}catch(_){ok.disabled=false}return}
+  const ol=e.target.closest("[data-orglink]");if(ol){e.stopPropagation();const c=CH.find(x=>x.id===ol.dataset.orglink);const soc=c.orgSoc||(/chassaing/i.test(c.societe||"")?"chassaing":"artik");
+    const v=($("#org-in").value||"").trim(),m=(ORGCLI[soc]||[]).find(x=>x.title===v)||orgMatch(v,soc);
+    if(!m){toast(ORGCLI[soc]?"Client introuvable dans Organilog : choisis-le dans la liste":"Liste des clients Organilog pas encore chargée, réessaie dans un instant");return}
+    await majChantier(c.id,{orgId:String(m.id),orgNom:m.title,orgSoc:soc,creeLe:c.creeLe||c.debut||ymd(addD(new Date(),-60))});toast("Relié à « "+m.title+" » : lecture des heures…");orgSync(true);return}
+  const ou=e.target.closest("[data-orgun]");if(ou){e.stopPropagation();await majChantier(ou.dataset.orgun,{orgId:"",orgNom:""});return}
+  const nk=e.target.closest("[data-nsok]");if(nk){e.stopPropagation();sigCreate(nk.dataset.nsok,nk);return}
+  const nx=e.target.closest("[data-nsko]");if(nx){e.stopPropagation();if(!nx.dataset.armed){nx.dataset.armed=1;nx.textContent="Sûr ? On ne le suit pas";setTimeout(()=>{if(nx.isConnected){delete nx.dataset.armed;nx.textContent="Pas un chantier"}},4000);return}sigIgnore(nx.dataset.nsko);return}
+},true);
+document.addEventListener("change",async e=>{const f=e.target.closest&&e.target.closest("[data-fin5]");if(!f)return;const c=CH.find(x=>x.id===open);if(!c)return;
+  const fin5={...(c.fin5||{}),[f.dataset.fin5]:f.checked};try{await majChantier(c.id,{fin5});if(f.checked)boom(f,false);if(FIN5.every(([k])=>fin5[k]))toast("5 / 5 : tu peux terminer le chantier 🎉")}catch(_){}},true);
+document.addEventListener("keydown",e=>{if((e.key==="Enter"||e.key===" ")&&e.target.matches&&e.target.matches(".cc[role=button]")){e.preventDefault();e.target.click()}});
 
 setTimeout(()=>{if(!loaded.c){loaded.c=1;render()}},8000);
 })();
