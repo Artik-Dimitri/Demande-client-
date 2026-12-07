@@ -387,25 +387,25 @@ function build(){
       else if(x.f){open={key:x.id,c,ivs:[x]};D.push(open)}
       else continue;
       fin(open)}}
-  const retOf={};D.forEach(d=>{if(d.retour)retOf[d.retour.id]=d.file==="pasp"?"pas":d.file});
+  const retOf={};D.forEach(d=>{if(d.retour)retOf[d.retour.id]=d.file.replace(/(pas|piece|devis)p$/,"$1")});
   merged.filter(x=>!x.f).forEach(x=>{const key="e"+x.id;D.push({key,c:x.c,pl:x,ivs:[x],file:"planif",cat:CFG.cats[x.cat]||"SAV",techs:x.techs,a:A[key]||{},last:null,v:0,retour:null,ret:retOf[x.id]||""})});
   Object.values(C.apl||{}).forEach(x=>{const key="p"+x.id;D.push({key,c:x.c,apl:x,ivs:[{...x,f:0,techs:x.u?[x.u]:[],ids:[x.id],nums:[x.n],com:""}],file:"apl",cat:CFG.cats[x.cat],techs:x.u?[x.u]:[],a:A[key]||{},last:null,v:0,retour:null})});
   return D}
 function fin(d){const a=A[d.key]||{};const done=d.ivs.filter(x=>x.f),last=d.ivs[d.ivs.length-1],ld=done[done.length-1];
   d.cat=d.ivs.some(x=>CFG.cats[x.cat]==="SAV")?"SAV":"Maintenance";
   d.v=ld?ld.v:0;d.retour=!last.f?last:null;d.last=ld;
-  d.clos=!!(a.fac||a.clos)||(d.v===5&&!!a.g);
+  d.clos=!!(a.fac||a.clos)||(d.v===5&&!!a.g)||(d.v===3&&a.dv>=2)||(d.v===2&&a.pc>=2);
   d.ouvert=!d.clos&&[2,3,4].includes(d.v)&&!(d.v===3&&a.dv===3);
   d.file=d.clos?"fini":{1:"fac",2:"piece",3:"devis",4:"pas",5:"gar",0:"rien"}[d.v];
-  if(d.file==="pas"&&d.retour)d.file="pasp";   /* remis au planning : sort de « À repasser », se voit dans « En cours » */
+  if(d.retour&&["pas","piece","devis"].includes(d.file))d.file+="p";   /* remis au planning : sort de « À repasser », se voit dans « En cours » */
   d.techs=[...new Set(d.ivs.flatMap(x=>x.techs))];d.a=a}
 
 /* ---------- files et étapes ---------- */
 const FILES=[
  {k:"apl",c:"var(--ink)",ico:"📥",n:"À planifier",sub:"Nouvelles, sans date",seuil:0,urg:1,steps:["Plus anciennes d'abord","Urgentes d'abord"]},
  {k:"planif",c:"#2C7A5B",ico:"🗓️",n:"En cours",sub:"Planifiées, pas encore faites",seuil:0,steps:["⚠️ Pas validées","Cette semaine","Semaine prochaine","Plus tard"]},
- {k:"piece",c:"var(--bord)",ico:"🔧",n:"Pièces",sub:"Pièce à commander",seuil:3,urg:1,steps:["À commander","Commandée","Reçue","Retour planifié"]},
- {k:"devis",c:"var(--bleu)",ico:"📄",n:"Devis",sub:"Devis à faire",seuil:2,urg:1,steps:["À faire","Envoyé","Accepté","Retour planifié"]},
+ {k:"piece",c:"var(--bord)",ico:"🔧",n:"Pièces",sub:"Pièce à commander",seuil:3,urg:1,steps:["À commander","Commandée"]},
+ {k:"devis",c:"var(--bleu)",ico:"📄",n:"Devis",sub:"Devis à faire",seuil:2,urg:1,steps:["À faire","Envoyé"]},
  {k:"pas",c:"var(--ocre)",ico:"📅",n:"À repasser",sub:"À remettre au planning",seuil:1,urg:1,steps:["À remettre au planning"]},
  {k:"rien",c:"var(--gris)",ico:"❓",n:"Suite à renseigner",sub:"Effectuée, suite pas choisie",seuil:2,steps:["À vérifier"]},
  {k:"gar",c:"#C5372C",ico:"🛡️",n:"Non facturables",sub:"À traiter : pourquoi, combien",seuil:7,steps:["À traiter"]},
@@ -413,8 +413,8 @@ const FILES=[
  {k:"fini",c:"var(--ok)",ico:"✅",n:"Terminés",sub:"Facturés ou clos",seuil:1e9,steps:["Facturés","Non facturables","Clos"]}];
 function stepOf(d){const a=d.a;
   if(d.file==="fini")return a.fac?0:a.g?1:2;
-  if(d.file==="piece")return d.retour?3:Math.min(a.pc||0,2);
-  if(d.file==="devis")return d.retour?3:Math.min(a.dv||0,2);
+  if(d.file==="piece")return Math.min(a.pc||0,1);
+  if(d.file==="devis")return Math.min(a.dv||0,1);
   if(d.file==="pas")return 0;
   if(d.file==="planif"){const p=d.pl.pd||"",t=today();if(p<t)return 0;const w=wkStart(t);return p<addD(w,7)?1:p<addD(w,14)?2:3}
   return 0}
@@ -553,8 +553,8 @@ function planRow(f,d){const x=d.pl,cl=C.cli[d.c]||{t:"Client n° "+d.c,v:""},lt=
   ${x.nom||x.pc?`<div class="com">${esc([x.nom,x.pc].filter(Boolean).join(" · ").slice(0,500))}</div>`:""}</div>
   <div class="right">${ignBtn(d)}</div></div>`}
 function rowHTML(f,d){if(f.k==="apl")return aplRow(f,d);if(f.k==="planif")return planRow(f,d);const cl=C.cli[d.c]||{t:"Client n° "+d.c,v:""},a=ageOf(d),lt=isLate(f,d),st=stepOf(d),L=d.last||d.ivs[0];
-  const sel_=f.k==="piece"&&!d.retour?`<select data-pc="${d.key}" aria-label="Étape pièce">${["À commander","Commandée","Reçue"].map((s,i)=>`<option value="${i}"${i===st?" selected":""}>${s}</option>`).join("")}</select>`
-    :f.k==="devis"&&!d.retour?`<select data-dv="${d.key}" aria-label="Étape devis">${["À faire","Envoyé","Accepté","Refusé (clore)"].map((s,i)=>`<option value="${i}"${i===st?" selected":""}>${s}</option>`).join("")}</select>`:"";
+  const sel_=f.k==="piece"&&!d.retour?`<select data-pc="${d.key}" aria-label="Étape pièce">${["À commander","Commandée","Reçue (sort de la liste)"].map((s,i)=>`<option value="${i}"${i===st?" selected":""}>${s}</option>`).join("")}</select>`
+    :f.k==="devis"&&!d.retour?`<select data-dv="${d.key}" aria-label="Étape devis">${["À faire","Envoyé","Accepté (sort de la liste)","Refusé (clore)"].map((s,i)=>`<option value="${i}"${i===st?" selected":""}>${s}</option>`).join("")}</select>`:"";
   const btn=f.k==="fac"?`<button type="button" class="act" data-fac="${d.key}">🧾 Facturé</button>`
     :f.k==="fini"?(d.a.g?"":`<button type="button" class="act ghost" data-rouvrir="${d.key}">Rouvrir</button>`)
     :f.k==="rien"?`<button type="button" class="act ghost" data-clos="${d.key}">Clore</button>`:"";
@@ -602,12 +602,12 @@ let render=function(){
   const rows=f.k==="planif"?L.filter(d=>stepOf(d)===step).sort((a,b)=>String(a.pl.pd).localeCompare(String(b.pl.pd))):f.k==="apl"?L.slice().sort((a,b)=>(step===1?urg(b)-urg(a):0)||String(a.apl.ad).localeCompare(String(b.apl.ad))):L.filter(d=>f.steps.length<2||stepOf(d)===step).sort((a,b)=>f.k==="fini"?dOf(b.last||b.ivs[0]).localeCompare(dOf(a.last||a.ivs[0])):dOf(a.last||a.ivs[0]).localeCompare(dOf(b.last||b.ivs[0])));
   $("#list").innerHTML=rows.slice(0,f.k==="fini"?150:1000).map(d=>rowHTML(f,d)).join("")||`<div class="empty">${f.k==="apl"?(C.aplErr?"Lecture impossible : "+esc(C.aplErr):"Tout est planifié. 👌"):DOS.length?"Rien ici. 👌":"Aucune intervention SAV ou maintenance depuis le "+fd(DEP())+" pour l'instant."}</div>`;
   $("#recap").innerHTML=f.k==="gar"||(f.k==="fini"&&step===1)?recapHTML():"";
-  const opts=f.k==="planif"?[]:f.k==="apl"?[["urg","🚨 Urgente"]]:f.k==="gar"?[]:f.k==="fac"?[["fac","🧾 Facturé"]]:f.k==="piece"?[["pc1","Commandée"],["pc2","Reçue"],["pc0","À commander"]]:f.k==="devis"?[["dv1","Envoyé"],["dv2","Accepté"],["dv3","Refusé (clore)"],["dv0","À faire"]]:f.k==="fini"?[["rouvrir","Rouvrir"]]:[["clos","Clore"]];
+  const opts=f.k==="planif"?[]:f.k==="apl"?[["urg","🚨 Urgente"]]:f.k==="gar"?[]:f.k==="fac"?[["fac","🧾 Facturé"]]:f.k==="piece"?[["pc1","Commandée"],["pc2","Reçue (sort de la liste)"],["pc0","À commander"]]:f.k==="devis"?[["dv1","Envoyé"],["dv2","Accepté (sort de la liste)"],["dv3","Refusé (clore)"],["dv0","À faire"]]:f.k==="fini"?[["rouvrir","Rouvrir"]]:[["clos","Clore"]];
   $("#bstep").innerHTML=[["take","✋ Je prends"]].concat(opts,[["ign","🙈 Ignorer"]],voirIgn?[["unign","↩️ Ne plus ignorer"]]:[]).map(([v,t])=>`<option value="${v}">${t}</option>`).join("");
   $("#bulk").hidden=!sel.size;$("#nsel").textContent=sel.size;
   $("#foot").textContent={planif:"Interventions SAV et maintenance planifiées dans Organilog, pas encore faites. Elles suivent Organilog : déplacée, réaffectée ou supprimée là-bas, la ligne change ici à la lecture suivante (toutes les 3 minutes, ou ↻ Actualiser). « ⚠️ Pas validées » : la date est passée et l'intervention n'est pas clôturée dans Organilog (faite et oubliée, ou pas faite) : à vérifier avec le tech. ⏱ ≈ = durée par défaut (SAV "+CFG.estDef.SAV+" h, maintenance "+CFG.estDef.Maintenance+" h) quand Organilog ne donne pas de durée prévue."+(()=>{const k=[...new Set(Object.values(C.ivs).flatMap(x=>Object.keys(x.pe||{})))];return k.length?" Durée lue dans Organilog : "+k.join(", ")+".":" Aucune durée prévue trouvée dans Organilog pour l'instant."})(),apl:"Interventions SAV et maintenance enregistrées dans Organilog sans date ou sans tech. Dès qu'elles ont une date et un tech dans Organilog, elles sortent seules de la liste. En retard : SAV de plus de 2 jours, maintenance de plus de 14 jours, ou urgente."+(C.aplMode?" ("+C.aplMode+")":""),fac:"Clique « Facturé » une fois la facture faite dans Organilog : la ligne passe dans Terminés. Retard : plus de 7 jours.",
-    piece:"🚨 Urgent quand la pièce n'est pas commandée après 3 jours. Quand un retour est planifié dans Organilog chez ce client, la ligne passe seule à « Retour planifié ». Quand le tech coche « Terminé, à facturer » au retour, elle part dans À facturer.",
-    devis:"🚨 Urgent quand le devis n'est pas fait au bout de 3 jours. Devis accepté → planifie le retour dans Organilog : la ligne suit seule. Devis refusé → la ligne est close.",
+    piece:"🚨 Urgent quand la pièce n'est pas commandée après 3 jours. Pièce reçue → la ligne sort : crée le retour dans Organilog, il arrive dans 📥 À planifier. Si un retour est déjà planifié chez ce client, la ligne sort aussi (on la retrouve dans « En cours », étiquetée retour pièce).",
+    devis:"🚨 Urgent quand le devis n'est pas fait au bout de 3 jours. Devis accepté → la ligne sort : crée le retour dans Organilog, il arrive dans 📥 À planifier. Si un retour est déjà planifié, la ligne sort aussi (étiquetée retour devis dans « En cours »). Devis refusé → la ligne est close.",
     pas:"🚨 Urgent dès 2 jours. Dès qu'une intervention est planifiée chez ce client dans Organilog, la ligne sort d'ici et se retrouve dans « En cours ».",
     rien:"Interventions effectuées dont la « Suite intervention » est restée sur « 0 - À réaliser » (ou vide) : le tech a oublié de choisir la suite en clôturant. À voir avec lui. Cette file doit rester vide.",
     gar:"Le tech a coché « Terminé, non facturable ». Dis pourquoi (motif + cause), ajoute les pièces posées : le coût et le manque à gagner se calculent seuls. Validé, la ligne part dans Terminés › Non facturables.",
@@ -629,9 +629,9 @@ function act(key,what){const d=DOS.find(x=>x.key===key);if(!d)return;const a=A[k
   else if(what==="unign"){delete a.ign;log(key,"ne l'ignore plus")}
   else if(what==="fac"){a.fac={w:ME,t:nowS()};log(key,"a marqué facturé")}
   else if(what==="clos"){a.clos={w:ME,t:nowS()};log(key,"a clos la ligne")}
-  else if(what==="rouvrir"){delete a.fac;delete a.clos;if(a.dv===3)a.dv=2;log(key,"a rouvert la ligne")}
-  else if(/^pc\d$/.test(what)){a.pc=+what[2];log(key,"pièce : "+["à commander","commandée","reçue"][a.pc]);if(!a.pris)a.pris=ME}
-  else if(/^dv\d$/.test(what)){a.dv=+what[2];if(a.dv===3)a.clos={w:ME,t:nowS()};log(key,"devis : "+["à faire","envoyé","accepté","refusé"][a.dv]);if(!a.pris)a.pris=ME}
+  else if(what==="rouvrir"){delete a.fac;delete a.clos;if(a.dv>=2)a.dv=1;if(a.pc>=2)a.pc=1;log(key,"a rouvert la ligne")}
+  else if(/^pc\d$/.test(what)){a.pc=+what[2];if(a.pc>=2)a.clos={w:ME,t:nowS()};log(key,"pièce : "+["à commander","commandée","reçue"][a.pc]);if(!a.pris)a.pris=ME}
+  else if(/^dv\d$/.test(what)){a.dv=+what[2];if(a.dv>=2)a.clos={w:ME,t:nowS()};log(key,"devis : "+["à faire","envoyé","accepté","refusé"][a.dv]);if(!a.pris)a.pris=ME}
   else if(what.startsWith("sv:")){const e=what.slice(3);if(e){a.sv={e,t:nowS(),w:ME};log(key,"suivi : "+svN(e).replace(/^\S+\s/,"").toLowerCase());if(!a.pris)a.pris=ME}else{delete a.sv;log(key,"suivi effacé")}}
   saveA(key);return cl}
 /* ---------- retrouver une intervention par son n° (même ancienne) et la remettre dans le suivi ---------- */
@@ -687,8 +687,8 @@ $("#cat").addEventListener("click",e=>{const b=e.target.closest("[data-c]");if(!
 $("#list").addEventListener("change",e=>{const c=e.target.closest("[data-sel]");if(c){c.checked?sel.add(c.dataset.sel):sel.delete(c.dataset.sel);render();return}
   const sv=e.target.closest("[data-sv]");if(sv){act(sv.dataset.sv,"sv:"+sv.value);toast(sv.value?svN(sv.value)+" · noté avec la date":"Suivi effacé");render();return}
   const p=e.target.closest("[data-pc]"),v=e.target.closest("[data-dv]");
-  if(p){act(p.dataset.pc,"pc"+p.value);toast("Pièce : "+["à commander","commandée","reçue"][+p.value]);render()}
-  if(v){act(v.dataset.dv,"dv"+v.value);toast(+v.value===3?"Devis refusé : ligne close":"Devis : "+["à faire","envoyé","accepté"][+v.value]);render()}});
+  if(p){act(p.dataset.pc,"pc"+p.value);toast(+p.value===2?"✅ Pièce reçue : la ligne sort. Crée le retour dans Organilog, il arrivera dans 📥 À planifier":"Pièce : "+["à commander","commandée"][+p.value]);render()}
+  if(v){act(v.dataset.dv,"dv"+v.value);toast(+v.value===3?"Devis refusé : ligne close":+v.value===2?"✅ Devis accepté : la ligne sort. Crée le retour dans Organilog, il arrivera dans 📥 À planifier":"Devis : "+["à faire","envoyé"][+v.value]);render()}});
 $("#list").addEventListener("click",e=>{const g=e.target.closest("[data-ign],[data-unign]");if(!g)return;e.stopImmediatePropagation();
   if(g.dataset.unign){act(g.dataset.unign,"unign");toast("De nouveau visible");render();return}
   if(!g.dataset.armed){g.dataset.armed=1;g.classList.add("armed");g.textContent="Confirmer : ignorer ?";setTimeout(()=>{if(g.isConnected){delete g.dataset.armed;g.classList.remove("armed");g.textContent="🙈 Ignorer"}},4000);return}
