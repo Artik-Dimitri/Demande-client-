@@ -1283,8 +1283,18 @@ function openSheet(id,pre,occDate){
       return}
     if(oneOcc&&serie){ /* toute la série : la date affichée est celle de l'occurrence, on décale le début de la série d'autant */
       const shift=Math.round((parse(d)-parse(occDate))/864e5);data.date=ymd(addD(parse(x.date),shift));if(data.dateFin)data.dateFin=ymd(addD(parse(x.dateFin||x.date),shift));}
-    try{if(x)await db.doc("events/"+x.id).update(data);else await db.collection("events").doc("e"+Date.now().toString(36)+Math.random().toString(36).slice(2,5)).set({...data,ex:[],cree:new Date().toISOString()});
-      close();toast(x?"Enregistré":"Ajouté à l'agenda");avancerDevis(data);if(!x&&pre&&pre._suite){try{await db.doc("suites/"+pre._suite).delete()}catch(e3){}}}
+    const keep=x&&!oneOcc&&!isRec&&isDone(x,x.date)&&(data.date!==x.date||data.debut!==x.debut||data.fin!==x.fin||data.dateFin!==(x.dateFin||""));
+    if(keep){ /* rendez-vous déjà fait : on garde la trace à sa place et la nouvelle date devient un nouveau rendez-vous */
+      try{const nid="e"+Date.now().toString(36)+Math.random().toString(36).slice(2,5);
+        await db.collection("events").doc(nid).set({...data,ex:[],faits:[],suiteDe:{id:x.id,d:x.date},cree:new Date().toISOString()});
+        await db.doc("events/"+x.id).update({suitesLe:{...(x.suitesLe||{}),[x.date]:data.date}});
+        close();toast("Nouveau rendez-vous le "+fmtD(parse(data.date))+" · l'ancien, déjà fait, reste dans l'agenda");avancerDevis(data)}
+      catch(e2){$("#f-ok").disabled=false;if(okAll)okAll.disabled=false;fail("Enregistrement impossible ("+(e2.code||e2.message)+").")}
+      return}
+    const from=!x&&pre&&pre._from;
+    try{if(x)await db.doc("events/"+x.id).update(data);else await db.collection("events").doc("e"+Date.now().toString(36)+Math.random().toString(36).slice(2,5)).set({...data,ex:[],cree:new Date().toISOString(),...(from?{suiteDe:from}:{})});
+      if(from){const src=events.find(z=>z.id===from.id);if(src){try{await db.doc("events/"+src.id).update({suitesLe:{...(src.suitesLe||{}),[from.d]:data.date}})}catch(e3){}}}
+      close();toast(x?"Enregistré":from?"Étape suivante programmée le "+fmtD(parse(data.date))+" · le rendez-vous d'avant reste dans l'agenda":"Ajouté à l'agenda");avancerDevis(data);if(!x&&pre&&pre._suite){try{await db.doc("suites/"+pre._suite).delete()}catch(e3){}}}
     catch(e2){$("#f-ok").disabled=false;if(okAll)okAll.disabled=false;fail("Enregistrement impossible ("+(e2.code||e2.message)+").")}
   }
   const del=$("#f-del");if(del){let armed=false;del.addEventListener("click",async()=>{if(!armed){armed=true;del.textContent=isRec?"Confirmer : toute la série":"Confirmer la suppression";return}
@@ -1405,8 +1415,8 @@ function bilanHTML(x,d){const done=isDone(x,d);
      <div class="bb"><button class="btn primary" type="button" id="f-cok">Programmer la suite</button><button class="btn" type="button" id="f-clat">Plus tard : la mettre dans « à planifier »</button></div></div>
    <div class="sbox" id="f-sbox" hidden><label class="field"><span>Que faut-il faire ensuite ?</span><input id="f-sq" autocomplete="off" placeholder="Cherchez ou tapez : chiffrage, relance, commande…" enterkeyhint="done"></label>
      <div class="sugg" id="f-sg"></div>
-     <button class="btn primary" type="button" id="f-sok" disabled>Mettre dans « à planifier »</button>
-     <small class="hint">Le rendez-vous est marqué terminé et l'étape suivante arrive dans « Mes dossiers à planifier », prête à glisser sur l'agenda.</small></div></div>`}
+     <div class="bb"><button class="btn primary" type="button" id="f-snow" disabled>📅 Planifier maintenant</button><button class="btn" type="button" id="f-sok" disabled>Plus tard : dans « à planifier »</button></div>
+     <small class="hint">Ce rendez-vous est marqué terminé et <b>reste dans l'agenda</b>. L'étape suivante devient un nouveau rendez-vous.</small></div></div>`}
 function wireBilan(x,d){
   const fin=async(on)=>{const f=new Set(x.faits||[]);on?f.add(d):f.delete(d);await db.doc("events/"+x.id).update({faits:[...f]})};
   /* ---- pas fini : on garde ce RDV à sa place et on recrée la suite à l'identique ---- */
@@ -1446,7 +1456,7 @@ function wireBilan(x,d){
   const box=$("#f-sbox"),q=$("#f-sq"),sg=$("#f-sg"),ok=$("#f-sok");let choix="";
   const draw=()=>{const t=q.value.trim().toLowerCase(),L=suiteSugg().filter(a=>!t||a.toLowerCase().includes(t));
     sg.innerHTML=L.map(a=>`<button type="button" data-a="${esc(a)}" aria-pressed="${a===choix}">${esc(a)}</button>`).join("")+(t&&!L.some(a=>a.toLowerCase()===t)?`<button type="button" data-a="${esc(q.value.trim())}" aria-pressed="${q.value.trim()===choix}">+ « ${esc(q.value.trim())} »</button>`:"");
-    ok.disabled=!(choix||q.value.trim())};
+    ok.disabled=!(choix||q.value.trim());const sn=$("#f-snow");if(sn)sn.disabled=ok.disabled};
   $("#f-suite").addEventListener("click",()=>{box.hidden=!box.hidden;if(!box.hidden){draw();q.focus();box.scrollIntoView({block:"nearest"})}});
   q.addEventListener("input",()=>{choix="";draw()});
   q.addEventListener("keydown",ev=>{if(ev.key==="Enter"){ev.preventDefault();if(!ok.disabled)ok.click()}});
@@ -1455,6 +1465,14 @@ function wireBilan(x,d){
     try{await db.collection("suites").doc("s"+Date.now().toString(36)+Math.random().toString(36).slice(2,5)).set({owner:myKey(),personne:me().nom||x.personne,action:a,cat:catFor(a),client:x.titre||"",lieu:x.lieu||"",ref:x.ref||"",prio:x.prio||"",note:x.note||"",fromEv:x.id,cree:new Date().toISOString()});
       if(!isDone(x,d))await fin(true);dossOpen=true;ls("doss","1");close();toast("« "+a+" » ajouté à vos dossiers à planifier");boom($("#doss")||document.body,false)}
     catch(e){ok.disabled=false;toast("Enregistrement impossible",true)}});
+  const sn=$("#f-snow");if(sn)sn.addEventListener("click",async()=>{const a=(choix||q.value).trim();if(!a)return;sn.disabled=true;
+    try{if(!isDone(x,d))await fin(true);
+      let t=addD(parse(d<ymd(new Date())?ymd(new Date()):d),1);while(t.getDay()===0||t.getDay()===6||ferie(ymd(t)))t=addD(t,1);
+      const dur=x.allDay?60:Math.max(30,hm(x.fin)-hm(x.debut)),h1=x.allDay?"09:00":x.debut,h2m=Math.min(23*60+45,hm(h1)+dur);
+      close();
+      setTimeout(()=>openSheet(null,{personne:x.personne,cat:catFor(a),titre:x.titre||"",lieu:x.lieu||"",ref:x.ref||"",prio:x.prio||"",note:["Suite : "+a,x.note||""].filter(Boolean).join(" · "),date:ymd(t),debut:h1,fin:String(Math.floor(h2m/60)).padStart(2,"0")+":"+String(h2m%60).padStart(2,"0"),_from:{id:x.id,d}}),60);
+      toast("Ce rendez-vous reste dans l'agenda ✓ · choisis la date de « "+a+" »")}
+    catch(e){sn.disabled=false;toast("Enregistrement impossible",true)}});
   if(suiteNext){suiteNext=false;$("#f-suite").click()}
 }
 function close(){rattOpen=false;$("#overlay").hidden=true;$("#sheet").innerHTML="";if(loaded&&!drag)setTimeout(()=>{if($("#overlay").hidden)render()},0)}
