@@ -404,6 +404,19 @@ html.tmode .bt{font-size:16px;padding:7px 6px}
 .switch input{width:18px;height:18px;min-height:0}
 .ro-v{display:grid;gap:10px}.ro-v div{display:flex;flex-direction:column;gap:2px}.ro-v span{font-size:13px;color:var(--muted);font-weight:600}.ro-v b{font-size:16px}
 .bilan{border:1px solid var(--line);border-radius:12px;padding:10px 12px;display:grid;gap:8px;background:var(--soft)}
+.parc{border:1px solid var(--line);border-left:4px solid var(--accent,#E4670A);border-radius:12px;padding:10px 12px;display:grid;gap:8px;background:var(--surface)}
+.parc .ph{font-weight:700;font-size:14px}
+.parc ol{list-style:none;margin:0;padding:0;display:flex;flex-wrap:wrap;gap:4px;align-items:stretch}
+.parc li{display:flex;align-items:center}
+.parc li+li::before{content:"→";color:var(--muted);margin:0 4px;font-weight:700}
+.parc li button,.parc li span{display:grid;grid-template-columns:auto auto;column-gap:6px;align-items:center;text-align:left;border:1px solid var(--line);background:var(--surface);border-radius:10px;padding:5px 9px;font:inherit;color:inherit;cursor:pointer}
+.parc li span{cursor:default;border-style:dashed}
+.parc em{font-style:normal;font-size:18px;grid-row:span 2}.parc b{font-size:13px}.parc small{font-size:11.5px;color:var(--muted)}
+.parc li.ok button{background:color-mix(in srgb,var(--ok) 12%,var(--surface));border-color:color-mix(in srgb,var(--ok) 45%,var(--line))}
+.parc li.late button{border-color:var(--alert)}
+.parc li.cur button{outline:2px solid var(--ink);cursor:default}
+.nxt{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.nxt .big{font-size:15px;padding:10px 14px}
 .bilan .bh{display:flex;align-items:center;gap:8px;flex-wrap:wrap}.bilan .bh b{font-size:15px}
 .bilan .bb{display:flex;gap:8px;flex-wrap:wrap}.bilan .bb .btn{flex:1 1 140px;min-height:44px;font-size:15px}
 .bilan .fini{color:var(--ok);font-weight:700}
@@ -1209,6 +1222,7 @@ function clientSuggest(){const set=new Set();(window.__clients||[]).forEach(c=>c
 function viewSheet(x,occDate){
   const c=catOf(x.cat),p=pers(x.personne);
   $("#sheet").innerHTML=`<div style="display:flex;justify-content:space-between;align-items:center;gap:10px"><h2>${c.icone} ${esc(c.nom)}</h2><button class="btn small" type="button" data-close>Fermer</button></div>
+   ${parcoursHTML(x)}
    <div class="ro-v"><div><span>Qui</span><b>${who(x).map(n=>`<span style="color:${col(pers(n).couleur)}">${esc(n)}</span>`).join(", ")}</b></div>
    ${x.titre?`<div><span>Client / précision</span><b>${esc(x.titre)}</b></div>`:""}
    <div><span>Quand</span><b>${x.allDay?(x.dateFin&&x.dateFin>x.date?"du "+fmtD(parse(x.date))+" au "+fmtD(parse(x.dateFin)):fmtD(parse(occDate||x.date))+", journée entière"):fmtD(parse(occDate||x.date))+", "+esc(x.debut)+" – "+esc(x.fin)}</b></div>
@@ -1227,6 +1241,7 @@ function openSheet(id,pre,occDate){
   const rec=(e.rec&&e.rec.freq)||"none",isRec=rec!=="none",oneOcc=!!(x&&isRec&&occDate);
   const sh=$("#sheet");
   sh.innerHTML=`<div style="display:flex;justify-content:space-between;align-items:center;gap:10px"><h2>${x?"Modifier":"Nouveau"}</h2><button class="btn small" type="button" data-close>Fermer</button></div>
+   ${x?parcoursHTML(x):""}
    ${x?bilanHTML(x,occDate||x.date):""}
    ${x&&isRec?(oneOcc?`<div class="recnote">↻ Rendez-vous répété · vous modifiez celui du <b>${fmtD(parse(occDate))}</b> · « Enregistrer cette fois » ne touche pas aux autres dates ; « Toute la série » les change toutes.</div>`:`<div class="recnote">↻ Rendez-vous répété. Les modifications s'appliquent à toute la série.</div>`):""}
    <div class="field"><span>Qui</span><div class="chips" id="f-p">${cfg.personnes.filter(p=>canFor(p.nom)).map(p=>`<button type="button" data-v="${esc(p.nom)}" style="--c:${col(p.couleur)}" aria-pressed="${(x?who(x):[e.personne]).includes(p.nom)}"><i></i>${esc(p.nom)}</button>`).join("")}</div>${cfg.personnes.filter(p=>canFor(p.nom)).length>1?'<small class="hint">Touchez plusieurs noms pour un rendez-vous à plusieurs.</small>':""}</div>
@@ -1286,13 +1301,13 @@ function openSheet(id,pre,occDate){
     const keep=x&&!oneOcc&&!isRec&&isDone(x,x.date)&&(data.date!==x.date||data.debut!==x.debut||data.fin!==x.fin||data.dateFin!==(x.dateFin||""));
     if(keep){ /* rendez-vous déjà fait : on garde la trace à sa place et la nouvelle date devient un nouveau rendez-vous */
       try{const nid="e"+Date.now().toString(36)+Math.random().toString(36).slice(2,5);
-        await db.collection("events").doc(nid).set({...data,ex:[],faits:[],suiteDe:{id:x.id,d:x.date},cree:new Date().toISOString()});
+        await db.collection("events").doc(nid).set({...data,ex:[],faits:[],suiteDe:{id:x.id,d:x.date},...(x.etape?{etape:x.etape}:{}),cree:new Date().toISOString()});
         await db.doc("events/"+x.id).update({suitesLe:{...(x.suitesLe||{}),[x.date]:data.date}});
         close();toast("Nouveau rendez-vous le "+fmtD(parse(data.date))+" · l'ancien, déjà fait, reste dans l'agenda");avancerDevis(data)}
       catch(e2){$("#f-ok").disabled=false;if(okAll)okAll.disabled=false;fail("Enregistrement impossible ("+(e2.code||e2.message)+").")}
       return}
     const from=!x&&pre&&pre._from;
-    try{if(x)await db.doc("events/"+x.id).update(data);else await db.collection("events").doc("e"+Date.now().toString(36)+Math.random().toString(36).slice(2,5)).set({...data,ex:[],cree:new Date().toISOString(),...(from?{suiteDe:from}:{})});
+    try{if(x)await db.doc("events/"+x.id).update(data);else await db.collection("events").doc("e"+Date.now().toString(36)+Math.random().toString(36).slice(2,5)).set({...data,ex:[],cree:new Date().toISOString(),...(from?{suiteDe:from}:{}),...(pre&&pre._etape?{etape:pre._etape}:{})});
       if(from){const src=events.find(z=>z.id===from.id);if(src){try{await db.doc("events/"+src.id).update({suitesLe:{...(src.suitesLe||{}),[from.d]:data.date}})}catch(e3){}}}
       close();toast(x?"Enregistré":from?"Étape suivante programmée le "+fmtD(parse(data.date))+" · le rendez-vous d'avant reste dans l'agenda":"Ajouté à l'agenda");avancerDevis(data);if(!x&&pre&&pre._suite){try{await db.doc("suites/"+pre._suite).delete()}catch(e3){}}}
     catch(e2){$("#f-ok").disabled=false;if(okAll)okAll.disabled=false;fail("Enregistrement impossible ("+(e2.code||e2.message)+").")}
@@ -1398,7 +1413,23 @@ async function noterRelance(t){
   try{await window.__devisUpdate(d.ref,{DateRelance:new Date().toISOString(),Suivi:JSON.stringify(notes)});toast("Relance notée sur la demande "+d.ref)}catch(e){toast("Relance non notée sur la demande : "+(e.message||e),true)}
 }
 /* ---------- bilan d'un RDV : terminé ou étape suivante ---------- */
-const SUITES_STD=["Chiffrage bureau","RDV client","Visite technique","Relancer le client","Envoyer le devis","Commander le matériel","Planifier le chantier","Réunion de chantier","Mise en service","Facturer"];
+const SUITES_STD=["Chiffrage bureau","Remise du devis","Relancer le client","RDV client","Visite technique","Commander le matériel","Planifier le chantier","Réunion de chantier","Mise en service","Facturer"];
+/* le parcours type d'un dossier : la page propose toujours l'étape d'après */
+const PARCOURS=[["RDV client","🤝"],["Chiffrage bureau","🧮"],["Remise du devis","📨"],["Relancer le client","📞"],["Commander le matériel","📦"],["Planifier le chantier","🗓️"],["Mise en service","❄️"],["Facturer","🧾"]];
+function etapeOf(x){if(x.etape)return x.etape;const c=catOf(x.cat).nom;
+  if(/rdv|visite|client/i.test(c))return "RDV client";if(/chiffr/i.test(c))return "Chiffrage bureau";if(/chantier/i.test(c))return "Planifier le chantier";return c}
+function nextEtape(x){const e=etapeOf(x),i=PARCOURS.findIndex(p=>p[0].toLowerCase()===String(e).toLowerCase()||(/devis/i.test(e)&&/remise|envoi/i.test(e)&&p[0]==="Remise du devis"));return i>=0&&i<PARCOURS.length-1?PARCOURS[i+1][0]:"Chiffrage bureau"}
+const icoEtape=a=>{const p=PARCOURS.find(z=>z[0]===a);return p?p[1]:catOf(catFor(a)).icone||"•"};
+/* toute la chaîne d'un rendez-vous : on remonte les « suite de » et on redescend, plus les RDV du même dossier */
+function chaine(x){const S=new Map([[x.id,x]]);let cur=x,k=0;
+  while(cur&&cur.suiteDe&&k++<30){const p=events.find(z=>z.id===cur.suiteDe.id);if(!p||S.has(p.id))break;S.set(p.id,p);cur=p}
+  let grew=true;while(grew&&k++<200){grew=false;events.forEach(z=>{if(!S.has(z.id)&&z.suiteDe&&S.has(z.suiteDe.id)){S.set(z.id,z);grew=true}})}
+  if(x.ref)events.forEach(z=>{if(z.ref===x.ref&&!S.has(z.id))S.set(z.id,z)});
+  return [...S.values()].sort((a,b)=>(a.date+(a.debut||"")).localeCompare(b.date+(b.debut||"")))}
+function parcoursHTML(x){const L=chaine(x);if(L.length<2&&!x.ref&&!x.suiteDe)return "";const t=ymd(new Date());
+  return `<div class="parc"><div class="ph">📍 Suivi du dossier${x.ref?" · "+esc(x.ref):""}${x.titre?" · "+esc(x.titre):""}</div><ol>${L.map(z=>{const dn=isDone(z,z.date),a=etapeOf(z),cur=z.id===x.id;
+    return `<li class="${dn?"ok":z.date<t?"late":"todo"}${cur?" cur":""}"><button type="button" data-pgo="${z.id}" ${cur?"disabled":""}><em>${icoEtape(a)}</em><b>${esc(a)}</b><small>${fmtD(parse(z.date))}${z.allDay?"":" · "+esc(z.debut)}${dn?" · ✓ fait":z.date<t?" · pas coché":" · à venir"}</small></button></li>`}).join("")}
+    ${(()=>{const last=L[L.length-1];return isDone(last,last.date)&&!(last.suitesLe&&last.suitesLe[last.date])?`<li class="todo nx"><span><em>➡️</em><b>${esc(nextEtape(last))}</b><small>à planifier</small></span></li>`:""})()}</ol></div>`}
 function suiteSugg(){const c=cfg.categories.filter(z=>!z.jour&&!/cong|r[ée]cup|perso/i.test(z.nom)).map(z=>z.nom);return [...new Set([...SUITES_STD,...c])]}
 function catFor(a){const n=String(a||"").toLowerCase(),C=cfg.categories;
   const ex=C.find(c=>c.nom.toLowerCase()===n);if(ex)return ex.nom;
@@ -1413,12 +1444,14 @@ function bilanHTML(x,d){const done=isDone(x,d);
      <div class="crow"><label class="field"><span>Le</span><input type="date" id="f-cd"></label>${x.allDay?"":`<label class="field"><span>De</span><input type="time" id="f-ch1" step="900"></label><label class="field"><span>À</span><input type="time" id="f-ch2" step="900"></label>`}</div>
      <div id="f-cw"></div>
      <div class="bb"><button class="btn primary" type="button" id="f-cok">Programmer la suite</button><button class="btn" type="button" id="f-clat">Plus tard : la mettre dans « à planifier »</button></div></div>
-   <div class="sbox" id="f-sbox" hidden><label class="field"><span>Que faut-il faire ensuite ?</span><input id="f-sq" autocomplete="off" placeholder="Cherchez ou tapez : chiffrage, relance, commande…" enterkeyhint="done"></label>
+   <div class="sbox" id="f-sbox" hidden><div class="nxt"><button class="btn primary big" type="button" id="f-nxt" data-a="${esc(nextEtape(x))}">${icoEtape(nextEtape(x))} ${esc(nextEtape(x))} : planifier</button><small class="hint">la suite logique après « ${esc(etapeOf(x))} »</small></div>
+     <label class="field"><span>Ou une autre étape :</span><input id="f-sq" autocomplete="off" placeholder="Cherchez ou tapez : chiffrage, relance, commande…" enterkeyhint="done"></label>
      <div class="sugg" id="f-sg"></div>
      <div class="bb"><button class="btn primary" type="button" id="f-snow" disabled>📅 Planifier maintenant</button><button class="btn" type="button" id="f-sok" disabled>Plus tard : dans « à planifier »</button></div>
      <small class="hint">Ce rendez-vous est marqué terminé et <b>reste dans l'agenda</b>. L'étape suivante devient un nouveau rendez-vous.</small></div></div>`}
 function wireBilan(x,d){
-  const fin=async(on)=>{const f=new Set(x.faits||[]);on?f.add(d):f.delete(d);await db.doc("events/"+x.id).update({faits:[...f]})};
+  const fin=async(on)=>{const f=new Set(x.faits||[]);on?f.add(d):f.delete(d);await db.doc("events/"+x.id).update({faits:[...f]});
+    if(on&&x.ref&&/remise|envoi/i.test(etapeOf(x))&&/devis/i.test(etapeOf(x))&&window.__devisUpdate){const cur=(window.__dossiers||[]).find(z=>z.ref===x.ref);if(!cur||cur.statut==="nouvelle"||cur.statut==="chiffrage"){try{await window.__devisUpdate(x.ref,{Statut:"envoye",DateEnvoi:new Date().toISOString()});toast("Demande "+x.ref+" passée en « Devis envoyé »")}catch(e){}}}};
   /* ---- pas fini : on garde ce RDV à sa place et on recrée la suite à l'identique ---- */
   const cb=$("#f-cbox");
   if(cb){const nextWork=(s,n)=>{let t=parse(s),k=0;while(k<n){t=addD(t,1);if(t.getDay()!==0&&t.getDay()!==6&&!ferie(ymd(t)))k++}return ymd(t)};
@@ -1465,18 +1498,21 @@ function wireBilan(x,d){
     try{await db.collection("suites").doc("s"+Date.now().toString(36)+Math.random().toString(36).slice(2,5)).set({owner:myKey(),personne:me().nom||x.personne,action:a,cat:catFor(a),client:x.titre||"",lieu:x.lieu||"",ref:x.ref||"",prio:x.prio||"",note:x.note||"",fromEv:x.id,cree:new Date().toISOString()});
       if(!isDone(x,d))await fin(true);dossOpen=true;ls("doss","1");close();toast("« "+a+" » ajouté à vos dossiers à planifier");boom($("#doss")||document.body,false)}
     catch(e){ok.disabled=false;toast("Enregistrement impossible",true)}});
-  const sn=$("#f-snow");if(sn)sn.addEventListener("click",async()=>{const a=(choix||q.value).trim();if(!a)return;sn.disabled=true;
+  const planNow=async(a,btn)=>{if(!a)return;if(btn)btn.disabled=true;
     try{if(!isDone(x,d))await fin(true);
       let t=addD(parse(d<ymd(new Date())?ymd(new Date()):d),1);while(t.getDay()===0||t.getDay()===6||ferie(ymd(t)))t=addD(t,1);
       const dur=x.allDay?60:Math.max(30,hm(x.fin)-hm(x.debut)),h1=x.allDay?"09:00":x.debut,h2m=Math.min(23*60+45,hm(h1)+dur);
       close();
-      setTimeout(()=>openSheet(null,{personne:x.personne,cat:catFor(a),titre:x.titre||"",lieu:x.lieu||"",ref:x.ref||"",prio:x.prio||"",note:["Suite : "+a,x.note||""].filter(Boolean).join(" · "),date:ymd(t),debut:h1,fin:String(Math.floor(h2m/60)).padStart(2,"0")+":"+String(h2m%60).padStart(2,"0"),_from:{id:x.id,d}}),60);
+      setTimeout(()=>openSheet(null,{personne:x.personne,personnes:x.personnes,cat:catFor(a),titre:x.titre||"",lieu:x.lieu||"",ref:x.ref||"",prio:x.prio||"",note:x.note||"",date:ymd(t),debut:h1,fin:String(Math.floor(h2m/60)).padStart(2,"0")+":"+String(h2m%60).padStart(2,"0"),_from:{id:x.id,d},_etape:a}),60);
       toast("Ce rendez-vous reste dans l'agenda ✓ · choisis la date de « "+a+" »")}
-    catch(e){sn.disabled=false;toast("Enregistrement impossible",true)}});
+    catch(e){if(btn)btn.disabled=false;toast("Enregistrement impossible",true)}};
+  const sn=$("#f-snow");if(sn)sn.addEventListener("click",()=>planNow((choix||q.value).trim(),sn));
+  const nx=$("#f-nxt");if(nx)nx.addEventListener("click",()=>planNow(nx.dataset.a,nx));
   if(suiteNext){suiteNext=false;$("#f-suite").click()}
 }
 function close(){rattOpen=false;$("#overlay").hidden=true;$("#sheet").innerHTML="";if(loaded&&!drag)setTimeout(()=>{if($("#overlay").hidden)render()},0)}
-$("#overlay").addEventListener("click",e=>{if(e.target.id==="overlay"||e.target.closest("[data-close]")){rattOpen=false;close();return}
+$("#overlay").addEventListener("click",e=>{const pg=e.target.closest("[data-pgo]");if(pg){const z=events.find(v=>v.id===pg.dataset.pgo);if(z){close();setTimeout(()=>openSheet(z.id,null,z.date),40)}return}
+  if(e.target.id==="overlay"||e.target.closest("[data-close]")){rattOpen=false;close();return}
   if(rattOpen){const b=e.target.closest(".ratt button");if(b){rattAct(b);return}}if(e.target.closest(".rtp"))rtClick(e)});
 $("#overlay").addEventListener("keydown",e=>{if(e.target.id==="rt-t"&&e.key==="Enter"){e.preventDefault();const b=document.querySelector("[data-rtadd]");if(b)b.click()}});
 document.addEventListener("keydown",e=>{if(e.key==="Escape"&&!$("#overlay").hidden)close()});

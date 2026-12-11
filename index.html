@@ -234,6 +234,7 @@ textarea{min-height:96px;resize:vertical}
 .steps button[aria-pressed=true]{background:var(--ink);color:var(--surface);border-color:var(--ink)}
 .steps button.st-signe[aria-pressed=true]{background:var(--ok);border-color:var(--ok);color:#fff}
 .steps button.st-perdu[aria-pressed=true]{background:var(--alert);border-color:var(--alert);color:#fff}
+.st-sanssuite[aria-pressed=true]{background:var(--gray);border-color:var(--gray);color:#fff}
 .steps button[aria-pressed=true]:not(.st-signe):not(.st-perdu){background:var(--orange);border-color:var(--orange);color:#fff}
 
 .notes{display:grid;gap:8px}
@@ -392,13 +393,17 @@ const CONFIG = {
 const METIERS=["Climatisation","Froid","CVC / Chauffage","Plomberie","Cuisine pro","Contrat d'entretien","Autre"];
 const SOURCES=["Téléphone","Mail","Passage","Site web","Recommandation","Prospection"];
 const DEFAULT_TEAM={chiffreurs:["Dimitri","Karim","Alexis"]};
-const ST={nouvelle:"À attribuer",chiffrage:"En chiffrage",envoye:"Devis envoyé",signe:"Signé",perdu:"Perdu"};
+const MOTIF_PERTE=["","Prix","Délai","Concurrent","Projet abandonné","Pas de réponse","Autre"];
+const MOTIF_SS=["","Hors zone","Pas notre métier","Trop petit / pas rentable","Pas de disponibilité","Client à éviter","Doublon","Autre"];
+function motifOpts(st,cur){return (st==="sanssuite"?MOTIF_SS:MOTIF_PERTE).map(x=>`<option${x===cur?" selected":""}>${x}</option>`).join("")}
+const ST={nouvelle:"À attribuer",chiffrage:"En chiffrage",envoye:"Devis envoyé",signe:"Signé",perdu:"Perdu",sanssuite:"Sans suite"};
 const TABS=[
   {id:"nouvelle",label:"À attribuer",c:"var(--red)"},
   {id:"chiffrage",label:"En chiffrage",c:"var(--orange)"},
   {id:"envoye",label:"Envoyés",c:"var(--blue)"},
   {id:"signe",label:"Signés",c:"var(--ok)"},
   {id:"perdu",label:"Perdus",c:"var(--gray)"},
+  {id:"sanssuite",label:"🗄️ Sans suite",c:"var(--muted)"},
   {id:"bilan",label:"Bilan",c:"var(--ink)"}
 ];
 let RELANCE_J=10;const POLL_MS=30000, CONFIG_TITLE="__EQUIPE__";
@@ -613,7 +618,7 @@ function cardHTML(d){
   }else if(d.chiffreur){side+=`<span class="chip">${esc(d.chiffreur)}</span>`}
   if(d.montant&&(d.statut==="envoye"||d.statut==="signe"))side+=`<span class="amount">${eur(d.montant)}</span>`;
   if(d.statut==="envoye")side+=`<button class="btn small" type="button" data-rel1="${d.id}">📞 Relancer</button>`;
-  const when=d.statut==="envoye"?"envoyé "+ago(d.envoyeAt):d.statut==="signe"||d.statut==="perdu"?ST[d.statut].toLowerCase()+" le "+fdate(d.closedAt)+(d.statut==="perdu"?" · "+esc(d.motifPerte||"raison non renseignée"):""):"reçue "+ago(d.createdAt)+(d.saisiPar?" · par "+esc(d.saisiPar):"");
+  const when=d.statut==="envoye"?"envoyé "+ago(d.envoyeAt):d.statut==="signe"||d.statut==="perdu"||d.statut==="sanssuite"?ST[d.statut].toLowerCase()+" le "+fdate(d.closedAt)+(d.statut==="perdu"||d.statut==="sanssuite"?" · "+esc(d.motifPerte||"raison non renseignée"):""):"reçue "+ago(d.createdAt)+(d.saisiPar?" · par "+esc(d.saisiPar):"");
   return `<article class="card ${esc(d.societe)}" data-open="${d.id}" tabindex="0">
     <div class="c-head"><span class="chip ${esc(d.societe)}">${d.societe==="chassaing"?"Chassaing":"Artik"}</span><span class="c-client">${esc(d.client)}</span></div>
     <div class="c-sub">${esc(d.commune)}${d.commune?" · ":""}${when}</div>
@@ -628,14 +633,15 @@ function render(){
   if(tab==="bilan"){v.innerHTML=bilanHTML();bindBilan();return}
   if(!loaded){v.innerHTML=`<div class="empty"><strong>Chargement des demandes…</strong>Les fiches saisies par l'équipe vont s'afficher ici.</div>`;return}
   let list=filtered().filter(d=>d.statut===tab);
-  const key=tab==="envoye"?(d=>d.relanceAt||d.envoyeAt):tab==="signe"||tab==="perdu"?(d=>d.closedAt):(d=>d.createdAt);
+  const key=tab==="envoye"?(d=>d.relanceAt||d.envoyeAt):tab==="signe"||tab==="perdu"||tab==="sanssuite"?(d=>d.closedAt):(d=>d.createdAt);
   list.sort((a,b)=>(b.urgent?1:0)-(a.urgent?1:0)||(tab==="envoye"?String(key(a)).localeCompare(String(key(b))):String(key(b)).localeCompare(String(key(a)))));
   if(!list.length){
     const msg={nouvelle:["Rien à attribuer","Quand un client appelle, cliquez sur « + Nouvelle demande » : la fiche arrive ici."],
       chiffrage:["Aucun chiffrage en cours","Les demandes attribuées à un chiffreur apparaissent ici."],
       envoye:["Aucun devis en attente de réponse","Passez une fiche en « Devis envoyé » pour suivre les relances."],
       signe:["Pas encore de devis signé","Les devis gagnés s'affichent ici avec leur montant."],
-      perdu:["Aucun devis perdu","Et c'est tant mieux."]}[tab];
+      perdu:["Aucun devis perdu","Et c'est tant mieux."],
+      sanssuite:["Aucune demande classée sans suite","Une demande qu'on ne veut pas traiter (hors zone, pas notre métier, doublon…) : ouvrez la fiche et choisissez « Sans suite »."]}[tab];
     v.innerHTML=`<div class="empty"><strong>${msg[0]}</strong>${msg[1]}</div>`;return;
   }
   if(tab==="envoye"){
@@ -871,8 +877,8 @@ function openDetail(id){
       <div class="grid2">
         <label class="field"><span>Montant du devis HT (€)</span><input type="number" id="d-mt" min="0" step="1" value="${esc(d.montant||"")}"></label>
         <label class="field"><span>Date de visite</span><input type="date" id="d-vd" value="${esc(d.visiteDate)}"></label>
-        <label class="field" id="d-pw" ${d.statut==="perdu"?"":"hidden"}><span>Pourquoi perdu ? <b style="color:var(--alert)">*</b></span><select id="d-perte" required>${["","Prix","Délai","Concurrent","Projet abandonné","Pas de réponse","Autre"].map(x=>`<option${x===String(d.motifPerte||"").split(" : ")[0]?" selected":""}>${x}</option>`).join("")}</select></label>
-        <label class="field" id="d-pw2" ${d.statut==="perdu"?"":"hidden"}><span>Précision <span id="d-p2r">${String(d.motifPerte||"").startsWith("Autre")?'<b style="color:var(--alert)">*</b>':"(facultatif)"}</span></span><input id="d-perte2" value="${esc(String(d.motifPerte||"").split(" : ").slice(1).join(" : "))}" placeholder="ex. concurrent 15 % moins cher, client a reporté à 2027…"></label>
+        <label class="field" id="d-pw" ${d.statut==="perdu"||d.statut==="sanssuite"?"":"hidden"}><span id="d-pwl">${d.statut==="sanssuite"?"Pourquoi on ne la traite pas ?":"Pourquoi perdu ?"} <b style="color:var(--alert)">*</b></span><select id="d-perte" required>${motifOpts(d.statut,String(d.motifPerte||"").split(" : ")[0])}</select></label>
+        <label class="field" id="d-pw2" ${d.statut==="perdu"||d.statut==="sanssuite"?"":"hidden"}><span>Précision <span id="d-p2r">${String(d.motifPerte||"").startsWith("Autre")?'<b style="color:var(--alert)">*</b>':"(facultatif)"}</span></span><input id="d-perte2" value="${esc(String(d.motifPerte||"").split(" : ").slice(1).join(" : "))}" placeholder="ex. concurrent 15 % moins cher, client a reporté à 2027…"></label>
       </div>
     </fieldset>
     <dl class="infos">
@@ -908,7 +914,8 @@ function openDetail(id){
       toast("Fichier supprimé");pjLoad(d)}catch(er){b.disabled=false;writeErr(er)}});
   let st=d.statut;
   $("#d-st").addEventListener("click",e=>{const b=e.target.closest("[data-st]");if(!b)return;st=b.dataset.st;
-    $("#d-st").querySelectorAll("button").forEach(x=>x.setAttribute("aria-pressed",x===b));$("#d-pw").hidden=st!=="perdu";$("#d-pw2").hidden=st!=="perdu";if(st==="perdu"&&!$("#d-perte").value)$("#d-perte").focus()});
+    $("#d-st").querySelectorAll("button").forEach(x=>x.setAttribute("aria-pressed",x===b));const clos=st==="perdu"||st==="sanssuite";$("#d-pw").hidden=!clos;$("#d-pw2").hidden=!clos;
+    if(clos){const cur=$("#d-perte").value,ok=(st==="sanssuite"?MOTIF_SS:MOTIF_PERTE).includes(cur);$("#d-perte").innerHTML=motifOpts(st,ok?cur:"");$("#d-pwl").textContent=st==="sanssuite"?"Pourquoi on ne la traite pas ?":"Pourquoi perdu ?";if(!$("#d-perte").value)$("#d-perte").focus()}});
   $("#d-perte").addEventListener("change",()=>{$("#d-p2r").innerHTML=$("#d-perte").value==="Autre"?'<b style="color:var(--alert)">*</b>':"(facultatif)";$("#d-perte").style.borderColor=""});
   $("#d-addnote").addEventListener("click",async()=>{const t=$("#d-note").value.trim();if(!t)return;
     $("#d-addnote").disabled=true;
@@ -919,14 +926,14 @@ function openDetail(id){
     const now=new Date().toISOString();
     if(st==="nouvelle"&&f.chiffreur)st="chiffrage";
     const mp=$("#d-perte").value,mp2=$("#d-perte2").value.trim();
-    if(st==="perdu"&&(!mp||(mp==="Autre"&&!mp2))){const m=!mp?"Indique pourquoi le devis est perdu : c'est obligatoire.":"Avec « Autre », précise la raison.";$("#f-err").textContent=m;$("#f-err").hidden=false;
+    if((st==="perdu"||st==="sanssuite")&&(!mp||(mp==="Autre"&&!mp2))){const m=!mp?(st==="sanssuite"?"Indique pourquoi on ne traite pas cette demande : c'est obligatoire.":"Indique pourquoi le devis est perdu : c'est obligatoire."):"Avec « Autre », précise la raison.";$("#f-err").textContent=m;$("#f-err").hidden=false;
       const el=!mp?$("#d-perte"):$("#d-perte2");el.style.borderColor="var(--alert)";el.focus();el.scrollIntoView({block:"center"});toast(m);return}
     if((st==="envoye"||st==="signe")&&!(Number($("#d-mt").value)>0)){const m="Indique le montant HT du devis : sans montant, il ne compte pas dans les totaux.";$("#f-err").textContent=m;$("#f-err").hidden=false;const el=$("#d-mt");el.style.borderColor="var(--alert)";el.focus();el.scrollIntoView({block:"center"});toast(m,true);return}
-    const patch={...f,statut:st,montant:$("#d-mt").value,visiteDate:$("#d-vd").value,motifPerte:st==="perdu"?mp+(mp2?" : "+mp2:""):""};
+    const patch={...f,statut:st,montant:$("#d-mt").value,visiteDate:$("#d-vd").value,motifPerte:st==="perdu"||st==="sanssuite"?mp+(mp2?" : "+mp2:""):""};
     const notes=[...(d.notes||[])];
-    if(st!==d.statut){notes.push(note("Statut : "+ST[st]+(st==="perdu"&&patch.motifPerte?" ("+patch.motifPerte+")":"")+"."));
+    if(st!==d.statut){notes.push(note("Statut : "+ST[st]+((st==="perdu"||st==="sanssuite")&&patch.motifPerte?" ("+patch.motifPerte+")":"")+"."));
       if(st==="envoye"&&!d.envoyeAt)patch.envoyeAt=now;
-      if(st==="signe"||st==="perdu")patch.closedAt=now;}
+      if(st==="signe"||st==="perdu"||st==="sanssuite")patch.closedAt=now;}
     if(f.chiffreur&&f.chiffreur!==(d.chiffreur||""))notes.push(note("Attribuée à "+f.chiffreur+"."));
     patch.notes=notes;
     $("#d-save").disabled=true;
