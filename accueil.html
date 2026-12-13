@@ -228,18 +228,18 @@ function compute(D){
   const in7=ymd(addD(now,7)),rdvNext=occ(events.filter(mine),ymd(addD(now,1)),in7).sort((a,b)=>(a.d+(a.e.debut||"")).localeCompare(b.d+(b.e.debut||"")));
   const cats={};(cfgA.categories||[]).forEach(c=>cats[c.nom]=c);
   /* devis */
-  const dv=D.devis.map(f=>({ref:f.Reference||"",client:f.Title||"",statut:f.Statut||"",chiffreur:f.Chiffreur||"",saisi:f.SaisiPar||"",montant:+f.MontantHT||0,cree:String(f.DateDemande||f.Created||"").slice(0,10),envoi:String(f.DateEnvoi||"").slice(0,10),relance:String(f.DateRelance||"").slice(0,10),clos:String(f.DateCloture||"").slice(0,10),commune:f.Commune||"",urgent:!!f.Urgent,echeance:f.DevisPour||""}));
+  const dv=D.devis.map(f=>({ref:f.Reference||"",client:f.Title||"",statut:f.Statut||"",chiffreur:f.Chiffreur||"",saisi:f.SaisiPar||"",montant:+f.MontantHT||0,cree:String(f.DateDemande||f.Created||"").slice(0,10),envoi:String(f.DateEnvoi||"").slice(0,10),relance:String(f.DateRelance||"").slice(0,10),clos:String(f.DateCloture||"").slice(0,10),hd:f.Origine==="Hors demande",commune:f.Commune||"",urgent:!!f.Urgent,echeance:f.DevisPour||""}));
   const myDv=dv.filter(d=>isMe(d.chiffreur));
   const mk=d=>d.slice(0,7),thisM=today.slice(0,7),prevM=ymd(new Date(now.getFullYear(),now.getMonth()-1,15)).slice(0,7);
   const signedIn=m=>myDv.filter(d=>d.statut==="signe"&&mk(d.clos)===m);
   const sigM=signedIn(thisM),sigP=signedIn(prevM);
   const sentM=myDv.filter(d=>d.envoi&&mk(d.envoi)===thisM),sentP=myDv.filter(d=>d.envoi&&mk(d.envoi)===prevM);
-  const y1=ymd(addD(now,-365)),closed=myDv.filter(d=>(d.statut==="signe"||d.statut==="perdu")&&d.clos>=y1),taux=closed.length?Math.round(closed.filter(d=>d.statut==="signe").length/closed.length*100):null;
+  const y1=ymd(addD(now,-365)),closed=myDv.filter(d=>!d.hd&&(d.statut==="signe"||d.statut==="perdu")&&d.clos>=y1),taux=closed.length?Math.round(closed.filter(d=>d.statut==="signe").length/closed.length*100):null;
   const hist=[];for(let i=1;i<=11;i++){const m=ymd(new Date(now.getFullYear(),now.getMonth()-i,15)).slice(0,7);hist.push(signedIn(m).reduce((a,d)=>a+d.montant,0))}
   const sumM=sigM.reduce((a,d)=>a+d.montant,0),record=sumM>0&&sumM>Math.max(0,...hist);
   const relances=myDv.filter(d=>d.statut==="envoye"&&(d.relance||d.envoi)&&(now-parse(d.relance||d.envoi))/864e5>=relJ).map(d=>({...d,j:Math.floor((now-parse(d.relance||d.envoi))/864e5)}));
   const aChiffrer=myDv.filter(d=>d.statut==="chiffrage"||d.statut==="nouvelle").sort((a,b)=>(b.urgent-a.urgent)||String(a.echeance||"9").localeCompare(String(b.echeance||"9")));
-  const saisiesM=dv.filter(d=>isMe(String(d.saisi).split(/[\s@]/)[0])&&mk(d.cree)===thisM),saisiesP=dv.filter(d=>isMe(String(d.saisi).split(/[\s@]/)[0])&&mk(d.cree)===prevM);
+  const saisiesM=dv.filter(d=>!d.hd&&isMe(String(d.saisi).split(/[\s@]/)[0])&&mk(d.cree)===thisM),saisiesP=dv.filter(d=>!d.hd&&isMe(String(d.saisi).split(/[\s@]/)[0])&&mk(d.cree)===prevM);
   const aAttribuer=dv.filter(d=>d.statut==="nouvelle");
   /* tâches */
   const T=Object.entries(D.taches).filter(([k])=>k.startsWith("taches/")).map(([k,v])=>({id:k,...v})).filter(t=>isMe(t.owner));

@@ -363,7 +363,7 @@ button.chip{border:0;cursor:pointer;font:inherit;font-size:12.5px;font-weight:60
   <section class="score" id="score" hidden aria-label="Suivi chiffré et relances"></section>
   <div class="tabsrow">
     <nav class="tabs" id="tabs" role="tablist"></nav>
-    <button class="btn primary" id="btn-new" type="button">+ Nouvelle demande</button>
+    <div style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn" id="btn-hd" type="button" title="Devis signé qui n'est pas passé par une demande (ex. devis antérieur au suivi)">✍️ Signature hors demande</button><button class="btn primary" id="btn-new" type="button">+ Nouvelle demande</button></div>
   </div>
   <div class="filters" id="filters">
     <select id="fl-soc" aria-label="Société"><option value="">Toutes sociétés</option><option value="artik">Artik</option><option value="chassaing">Chassaing</option></select>
@@ -392,6 +392,7 @@ const CONFIG = {
 (function(){
 const METIERS=["Climatisation","Froid","CVC / Chauffage","Plomberie","Cuisine pro","Contrat d'entretien","Autre"];
 const SOURCES=["Téléphone","Mail","Passage","Site web","Recommandation","Prospection"];
+const HD="Hors demande";const isHD=d=>!!d&&d.source===HD;
 const DEFAULT_TEAM={chiffreurs:["Dimitri","Karim","Alexis"]};
 const MOTIF_PERTE=["","Prix","Délai","Concurrent","Projet abandonné","Pas de réponse","Autre"];
 const MOTIF_SS=["","Hors zone","Pas notre métier","Trop petit / pas rentable","Pas de disponibilité","Client à éviter","Doublon","Autre"];
@@ -578,10 +579,10 @@ function filtered(){
 }
 function renderStats(){
   const now=new Date(),m=now.getMonth(),y=now.getFullYear();
-  $("#s-mois").textContent=docs.filter(d=>{const c=new Date(d.createdAt);return c.getMonth()===m&&c.getFullYear()===y}).length;
+  $("#s-mois").textContent=docs.filter(d=>{if(isHD(d))return false;const c=new Date(d.createdAt);return c.getMonth()===m&&c.getFullYear()===y}).length;
   const na=docs.filter(d=>d.statut==="nouvelle").length;$("#s-attr").textContent=na;$("#st-attr").classList.toggle("hot",na>0);
   const nr=docs.filter(relanceDue).length;$("#s-rel").textContent=nr;$("#st-rel").classList.toggle("hot",nr>0);
-  const yr=docs.filter(d=>(d.statut==="signe"||d.statut==="perdu")&&days(d.closedAt)<=365);
+  const yr=docs.filter(d=>!isHD(d)&&(d.statut==="signe"||d.statut==="perdu")&&days(d.closedAt)<=365);
   const s=yr.filter(d=>d.statut==="signe").length;
   $("#s-taux").textContent=yr.length?Math.round(s/yr.length*100)+" %":"–";
   renderScore();
@@ -598,7 +599,7 @@ function renderTabs(){
 $("#tabs").addEventListener("click",e=>{const b=e.target.closest("[data-tab]");if(!b)return;tab=b.dataset.tab;ls("tab",tab);render()});
 
 function cardHTML(d){
-  const chips=[];
+  const chips=[];if(isHD(d))chips.push('<span class="chip" title="Signature enregistrée sans demande de devis : comptée dans le signé, pas dans les statistiques de demandes">✍️ Hors demande</span>');
   if(d.urgent)chips.push('<span class="chip alert">Urgent</span>');
   chips.push(`<span class="chip">${esc(d.metier||"—")}</span>`);
   chips.push(`<span class="chip line">${d.typeClient==="prospect"?"Prospect":"Client"}</span>`);
@@ -674,20 +675,20 @@ function bilanHTML(){
   const now=new Date();
   const rows=team.chiffreurs.map(n=>{
     const mine=docs.filter(d=>d.chiffreur===n);
-    const closed=mine.filter(d=>(d.statut==="signe"||d.statut==="perdu")&&days(d.closedAt)<=365);
-    const sig=closed.filter(d=>d.statut==="signe");
+    const closed=mine.filter(d=>!isHD(d)&&(d.statut==="signe"||d.statut==="perdu")&&days(d.closedAt)<=365);
+    const sig=mine.filter(d=>d.statut==="signe"&&days(d.closedAt)<=365);
     return {n,cours:mine.filter(d=>d.statut==="chiffrage").length,env:mine.filter(d=>d.statut==="envoye").length,
       rel:mine.filter(relanceDue).length,sig:sig.length,ca:sig.reduce((a,d)=>a+(Number(d.montant)||0),0),
       att:mine.filter(d=>d.statut==="envoye").reduce((a,d)=>a+mt(d),0),per:closed.filter(d=>d.statut==="perdu").reduce((a,d)=>a+mt(d),0),
-      taux:closed.length?Math.round(sig.length/closed.length*100):null};
+      taux:closed.length?Math.round(closed.filter(d=>d.statut==="signe").length/closed.length*100):null};
   });
   const best=Math.max(0,...rows.map(r=>r.ca));
   const months=[];for(let i=5;i>=0;i--)months.push(new Date(now.getFullYear(),now.getMonth()-i,1));
   const mrows=months.map(m=>{const inM=d=>{if(!d)return false;const c=new Date(d);return c.getMonth()===m.getMonth()&&c.getFullYear()===m.getFullYear()};
     return {label:m.toLocaleDateString("fr-FR",{month:"short",year:"2-digit"}),
-      recues:docs.filter(d=>inM(d.createdAt)).length,
-      a:docs.filter(d=>d.societe==="artik"&&inM(d.createdAt)).length,
-      c:docs.filter(d=>d.societe==="chassaing"&&inM(d.createdAt)).length,
+      recues:docs.filter(d=>!isHD(d)&&inM(d.createdAt)).length,
+      a:docs.filter(d=>!isHD(d)&&d.societe==="artik"&&inM(d.createdAt)).length,
+      c:docs.filter(d=>!isHD(d)&&d.societe==="chassaing"&&inM(d.createdAt)).length,
       sig:docs.filter(d=>d.statut==="signe"&&inM(d.closedAt)).reduce((a,d)=>a+(Number(d.montant)||0),0)}});
   const maxR=Math.max(1,...mrows.map(r=>r.recues));
   return `<div class="bilan">
@@ -697,7 +698,7 @@ function bilanHTML(){
       <td class="num">${r.cours}</td><td class="num">${r.env}</td><td class="num">${r.rel?`<span class="chip alert">${r.rel}</span>`:"0"}</td>
       <td class="num">${r.sig}</td><td class="num">${r.ca?r.ca.toLocaleString("fr-FR")+" €":"–"}</td><td class="num">${r.att?r.att.toLocaleString("fr-FR")+" €":"–"}</td><td class="num">${r.per?r.per.toLocaleString("fr-FR")+" €":"–"}</td>
       <td>${r.taux===null?'<span class="hint">–</span>':`<div style="display:flex;gap:8px;align-items:center"><div class="bar" style="flex:1"><i style="width:${r.taux}%"></i></div>${r.taux} %</div>`}</td></tr>`).join("")}</tbody>
-   </table></div><p class="hint">Signés, montant et taux sur 12 mois glissants. Un devis est « à relancer » ${RELANCE_J} jours après l'envoi ou la dernière relance.</p></div>
+   </table></div><p class="hint">Signés et montant sur 12 mois glissants, signatures hors demande comprises ; le taux ne compte que les demandes. Un devis est « à relancer » ${RELANCE_J} jours après l'envoi ou la dernière relance.</p></div>
    <div class="panel"><h3>6 derniers mois</h3><div class="tblwrap"><table>
     <thead><tr><th>Mois</th><th class="num">Artik</th><th class="num">Chass.</th><th>Demandes</th><th class="num">Signé HT</th></tr></thead>
     <tbody>${mrows.map(r=>`<tr><td>${r.label}</td><td class="num">${r.a}</td><td class="num">${r.c}</td>
@@ -866,6 +867,43 @@ function bindReprise(){const inp=$("#f-client");const go=()=>{const n=inp.value.
   inp.addEventListener("change",go);inp.addEventListener("blur",go)}
 $("#btn-new").addEventListener("click",openNew);
 
+/* ---------- Signature hors demande : compte dans le signé (objectifs), pas dans les stats de demandes ---------- */
+function openHD(){
+  const o=$("#overlay"),mc=myChif(),td=new Date().toISOString().slice(0,10);
+  o.innerHTML=`<div class="sheet" role="dialog" aria-modal="true" aria-labelledby="hdh"><div class="sheet-head"><h2 id="hdh">✍️ Signature hors demande</h2><button class="btn small" type="button" data-close>Fermer</button></div>
+  <form class="sheet-body" id="hdform" novalidate>
+   <p class="hint" style="margin:0 0 12px">Pour un devis signé qui n'est pas passé par une demande (devis antérieur au suivi, client direct…). Il compte dans le montant signé et les objectifs, mais pas dans les demandes reçues ni dans le taux de signature.</p>
+   <div class="grid2" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:10px">
+    <label class="field"><span>Société <em>*</em></span><select id="hd-soc"><option value="">Choisir…</option><option value="artik">Artik</option><option value="chassaing">Chassaing</option></select></label>
+    <label class="field"><span>Client <em>*</em></span><input id="hd-client" type="text" autocomplete="off"></label>
+    <label class="field"><span>N° de devis</span><input id="hd-num" type="text" placeholder="ex. D202601985"></label>
+    <label class="field"><span>Chargé d'affaires <em>*</em></span><select id="hd-chif"><option value="">Choisir…</option>${team.chiffreurs.map(c=>`<option${c===mc?" selected":""}>${esc(c)}</option>`).join("")}</select></label>
+    <label class="field"><span>Métier</span><select id="hd-met"><option value="">—</option>${METIERS.map(m=>`<option>${esc(m)}</option>`).join("")}</select></label>
+    <label class="field"><span>Montant signé HT (€) <em>*</em></span><input id="hd-mt" type="number" min="0" step="1"></label>
+    <label class="field"><span>Date de signature <em>*</em></span><input id="hd-date" type="date" value="${td}" max="${td}"></label>
+    <label class="field"><span>Commune</span><input id="hd-commune" type="text"></label>
+   </div>
+   <label class="field" style="margin-top:10px"><span>Objet</span><input id="hd-objet" type="text" placeholder="ex. Climatisation de l'hôtel"></label>
+   <div class="err" id="hd-err" hidden></div>
+   <div class="actions"><button class="btn" type="button" data-close>Annuler</button><button class="btn primary" type="submit" id="hd-ok">Enregistrer la signature 🎉</button></div>
+  </form></div>`;
+  o.hidden=false;o.querySelectorAll("[data-close]").forEach(b=>b.addEventListener("click",close));$("#hd-soc").focus();
+  $("#hdform").addEventListener("submit",async e=>{
+    e.preventDefault();const v=id=>$("#"+id).value.trim(),err=m=>{$("#hd-err").textContent=m;$("#hd-err").hidden=false};
+    const soc=v("hd-soc"),cl=v("hd-client"),ch=v("hd-chif"),m=Number(v("hd-mt")),dt=v("hd-date");
+    if(!soc)return err("Choisissez Artik ou Chassaing.");if(!cl)return err("Indiquez le client.");if(!ch)return err("Indiquez le chargé d'affaires.");
+    if(!(m>0))return err("Indiquez le montant signé HT.");if(!dt||dt>td)return err("Indiquez la date de signature (pas dans le futur).");
+    const at=new Date(dt+"T12:00:00").toISOString(),num=v("hd-num"),ob=v("hd-objet");
+    const doc={societe:soc,client:cl,chiffreur:ch,metier:v("hd-met"),commune:v("hd-commune"),montant:m,typeClient:"client",source:HD,
+      objet:(num?"Devis "+num+(ob?" – ":""):"")+ob,ref:makeRef(),statut:"signe",saisiPar:me,createdAt:at,closedAt:at,
+      notes:[note("✍️ Signature enregistrée hors demande de devis"+(num?" (devis "+num+")":"")+" : "+m.toLocaleString("fr-FR")+" € HT, signé le "+fdate(at)+".")]};
+    $("#hd-ok").disabled=true;$("#hd-ok").textContent="Enregistrement…";
+    try{await gx("POST",`/sites/${siteId}/lists/${listId}/items`,{fields:toFields(doc)});close();tab="signe";ls("tab",tab);await refresh();boom();toast("Signature enregistrée : "+m.toLocaleString("fr-FR")+" € HT")}
+    catch(x){$("#hd-ok").disabled=false;$("#hd-ok").textContent="Enregistrer la signature 🎉";writeErr(x,$("#hd-err"))}
+  });
+}
+$("#btn-hd").addEventListener("click",openHD);
+
 function openDetail(id){
   const d=docs.find(x=>x.id===id);if(!d)return;
   const o=$("#overlay");
@@ -956,8 +994,8 @@ function scopeOpts(){const mc=myChif();if(isBoss())return [["","Toute l'équipe"
 function scopeDocs(){return scope?docs.filter(d=>d.chiffreur===scope):docs}
 function inPer(x){if(!x)return false;const c=new Date(x),n=new Date();if(per==="mois")return c.getMonth()===n.getMonth()&&c.getFullYear()===n.getFullYear();if(per==="annee")return c.getFullYear()===n.getFullYear();return days(x)<=365}
 const PER={mois:"ce mois-ci",annee:"cette année",m12:"sur 12 mois"};
-function totals(L){const T={c:0,s:0,r:0,p:0,nc:0,ns:0,nr:0,np:0,sans:0,chaud:0};
-  L.forEach(d=>{if(!["envoye","signe","perdu"].includes(d.statut))return;if(!inPer(d.envoyeAt||d.closedAt||d.createdAt))return;
+function totals(L){const T={c:0,s:0,r:0,p:0,nc:0,ns:0,nr:0,np:0,sans:0,chaud:0,hd:0,nhd:0};
+  L.forEach(d=>{if(isHD(d)){if(d.statut==="signe"&&inPer(d.closedAt)){T.hd+=mt(d);T.nhd++}return}if(!["envoye","signe","perdu"].includes(d.statut))return;if(!inPer(d.envoyeAt||d.closedAt||d.createdAt))return;
     const m=mt(d);if(!m)T.sans++;T.c+=m;T.nc++;
     if(d.statut==="signe"){T.s+=m;T.ns++}else if(d.statut==="perdu"){T.p+=m;T.np++}else{T.r+=m;T.nr++;if(relInfo(d).t==="chaud")T.chaud+=m}});
   return T}
@@ -991,7 +1029,7 @@ function renderScore(){
       <select id="sc-per" aria-label="Période">${Object.entries({mois:"Ce mois-ci",annee:"Cette année",m12:"12 derniers mois"}).map(([k,v])=>`<option value="${k}"${k===per?" selected":""}>${v}</option>`).join("")}</select></div></div>
     <div class="tot">
       <div class="tt"><small>Chiffré</small><b>${eur0(T.c)}</b><span>${T.nc} devis envoyé${T.nc>1?"s":""} ${PER[per]}</span></div>
-      <div class="tt s"><small>Signé</small><b>${eur0(T.s)}</b><span>${T.ns} devis · ${pc(T.s)} % du chiffré</span></div>
+      <div class="tt s"><small>Signé</small><b>${eur0(T.s+T.hd)}</b><span>${T.ns} devis · ${pc(T.s)} % du chiffré${T.nhd?` <br>+ ${eur0(T.hd)} hors demande (${T.nhd})`:""}</span></div>
       <div class="tt r"><small>Reste à signer</small><b>${eur0(T.r)}</b><span>${T.nr} devis en attente</span></div>
       <div class="tt p"><small>Perdu</small><b>${eur0(T.p)}</b><span>${T.np} devis · ${pc(T.p)} %</span></div>
     </div>

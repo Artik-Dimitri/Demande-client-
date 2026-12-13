@@ -204,8 +204,8 @@ const group=(arr,f)=>{const m=new Map();arr.forEach(x=>{const k=f(x)||"Non rense
 /* ---------- Commercial ---------- */
 function commercial(){const R=range(),dv=DATA.devis.filter(d=>soc==="toutes"||String(d.societe).toLowerCase()===soc);
   const inR=x=>x&&x>=R.a&&x<=R.b;
-  const recues=dv.filter(d=>inR(d.cree)),env=dv.filter(d=>inR(d.envoi)),sig=dv.filter(d=>d.statut==="signe"&&inR(d.clos)),perdus=dv.filter(d=>d.statut==="perdu"&&inR(d.clos));
-  const ca=sig.reduce((a,d)=>a+d.montant,0),t=pct(sig.length,sig.length+perdus.length);
+  const recues=dv.filter(d=>!d.hd&&inR(d.cree)),env=dv.filter(d=>inR(d.envoi)),sig=dv.filter(d=>d.statut==="signe"&&inR(d.clos)),perdus=dv.filter(d=>d.statut==="perdu"&&inR(d.clos));
+  const ca=sig.reduce((a,d)=>a+d.montant,0),sigD=sig.filter(d=>!d.hd),t=pct(sigD.length,sigD.length+perdus.length);
   const del=env.filter(d=>d.cree).map(d=>(parse(d.envoi)-parse(d.cree))/864e5).filter(x=>x>=0),delM=del.length?Math.round(del.reduce((a,b)=>a+b,0)/del.length):null;
   const pipeEnv=dv.filter(d=>d.statut==="envoye"),pipeCh=dv.filter(d=>d.statut==="chiffrage"||d.statut==="nouvelle");
   const caM=R.months.map(m=>sig.filter(d=>d.clos.slice(0,7)===m).reduce((a,d)=>a+d.montant,0));
@@ -214,7 +214,7 @@ function commercial(){const R=range(),dv=DATA.devis.filter(d=>soc==="toutes"||St
   const now=new Date(),relJ=DATA.relJ;
   const rows=ch.map(c=>{const a=dv.filter(d=>d.chiffreur===c),s=sig.filter(d=>d.chiffreur===c),p=perdus.filter(d=>d.chiffreur===c),e=env.filter(d=>d.chiffreur===c);
     const dl=e.filter(d=>d.cree).map(d=>(parse(d.envoi)-parse(d.cree))/864e5).filter(x=>x>=0);
-    return {c,recues:recues.filter(d=>d.chiffreur===c).length,env:e.length,sig:s.length,ca:s.reduce((x,d)=>x+d.montant,0),t:pct(s.length,s.length+p.length),moy:s.length?s.reduce((x,d)=>x+d.montant,0)/s.length:0,del:dl.length?Math.round(dl.reduce((x,y)=>x+y,0)/dl.length):null,
+    return {c,recues:recues.filter(d=>d.chiffreur===c).length,env:e.length,sig:s.length,ca:s.reduce((x,d)=>x+d.montant,0),t:pct(s.filter(d=>!d.hd).length,s.filter(d=>!d.hd).length+p.length),moy:s.length?s.reduce((x,d)=>x+d.montant,0)/s.length:0,del:dl.length?Math.round(dl.reduce((x,y)=>x+y,0)/dl.length):null,
       cours:a.filter(d=>d.statut==="chiffrage"||d.statut==="envoye").length,rel:a.filter(d=>d.statut==="envoye"&&(now-parse(d.relance||d.envoi))/864e5>=relJ).length}});
   const met=[...group(sig,d=>d.metier)].map(([k,l])=>({k,v:l.reduce((a,d)=>a+d.montant,0),n:l.length})).sort((a,b)=>b.v-a.v);
   const ori=[...group(recues,d=>d.origine)].map(([k,l])=>({k,v:l.length,s:l.filter(d=>d.statut==="signe").length})).sort((a,b)=>b.v-a.v);
@@ -324,7 +324,7 @@ document.addEventListener("mouseleave",()=>tip.hidden=true);
       items(CFG.devis,"Title,Reference,Societe,Statut,Chiffreur,Metier,Origine,MontantHT,DateDemande,DateEnvoi,DateRelance,DateCloture,MotifPerte,Created"),
       kv(CFG.planning),kv("Portail acces"),kv("Chiffres mensuels")]);
     const cfgP=planning["config/reglages"]||{};
-    DATA={devis:devis.map(f=>({client:f.Title||"",societe:f.Societe||"",statut:f.Statut||"",chiffreur:f.Chiffreur||"",metier:f.Metier||"",origine:f.Origine||"",montant:+f.MontantHT||0,
+    DATA={devis:devis.map(f=>({client:f.Title||"",societe:f.Societe||"",statut:f.Statut||"",chiffreur:f.Chiffreur||"",metier:f.Metier||"",origine:f.Origine||"",hd:f.Origine==="Hors demande",montant:+f.MontantHT||0,
         cree:String(f.DateDemande||f.Created||"").slice(0,10),envoi:String(f.DateEnvoi||"").slice(0,10),relance:String(f.DateRelance||"").slice(0,10),clos:String(f.DateCloture||"").slice(0,10),motif:f.MotifPerte||""})),
       chantiers:Object.entries(planning).filter(([k])=>k.startsWith("chantiers/")).map(([k,v])=>v),couts:cfgP.couts,
       relJ:+((((portail.reglages||{}).devis)||{}).relanceJ)||10,
