@@ -876,11 +876,11 @@ function openHD(){
    <div class="grid2" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:10px">
     <label class="field"><span>Société <em>*</em></span><select id="hd-soc"><option value="">Choisir…</option><option value="artik">Artik</option><option value="chassaing">Chassaing</option></select></label>
     <label class="field"><span>Client <em>*</em></span><input id="hd-client" type="text" autocomplete="off"></label>
-    <label class="field"><span>N° de devis</span><input id="hd-num" type="text" placeholder="ex. D202601985"></label>
+    <label class="field"><span>N° de devis <em>*</em></span><input id="hd-num" type="text" placeholder="ex. D202601985"></label>
     <label class="field"><span>Chargé d'affaires <em>*</em></span><select id="hd-chif"><option value="">Choisir…</option>${team.chiffreurs.map(c=>`<option${c===mc?" selected":""}>${esc(c)}</option>`).join("")}</select></label>
-    <label class="field"><span>Métier</span><select id="hd-met"><option value="">—</option>${METIERS.map(m=>`<option>${esc(m)}</option>`).join("")}</select></label>
+    <label class="field"><span>Métier <em>*</em></span><select id="hd-met"><option value="">—</option>${METIERS.map(m=>`<option>${esc(m)}</option>`).join("")}</select></label>
     <label class="field"><span>Montant signé HT (€) <em>*</em></span><input id="hd-mt" type="number" min="0" step="1"></label>
-    <label class="field"><span>Date de signature <em>*</em></span><input id="hd-date" type="date" value="${td}" max="${td}"></label>
+    <label class="field"><span>Date de signature <em>*</em></span><input id="hd-date" type="date" value="" max="${td}"></label>
     <label class="field"><span>Commune</span><input id="hd-commune" type="text"></label>
    </div>
    <label class="field" style="margin-top:10px"><span>Objet</span><input id="hd-objet" type="text" placeholder="ex. Climatisation de l'hôtel"></label>
@@ -891,8 +891,9 @@ function openHD(){
   $("#hdform").addEventListener("submit",async e=>{
     e.preventDefault();const v=id=>$("#"+id).value.trim(),err=m=>{$("#hd-err").textContent=m;$("#hd-err").hidden=false};
     const soc=v("hd-soc"),cl=v("hd-client"),ch=v("hd-chif"),m=Number(v("hd-mt")),dt=v("hd-date");
-    if(!soc)return err("Choisissez Artik ou Chassaing.");if(!cl)return err("Indiquez le client.");if(!ch)return err("Indiquez le chargé d'affaires.");
-    if(!(m>0))return err("Indiquez le montant signé HT.");if(!dt||dt>td)return err("Indiquez la date de signature (pas dans le futur).");
+    const bad=id=>{const el=$("#"+id);el.style.borderColor="var(--alert)";el.focus();return true};
+    if(!soc&&bad("hd-soc"))return err("Choisissez Artik ou Chassaing.");if(!cl&&bad("hd-client"))return err("Indiquez le client.");if(!v("hd-num")&&bad("hd-num"))return err("Indiquez le n° du devis signé.");if(!v("hd-met")&&bad("hd-met"))return err("Choisissez le métier.");if(!ch&&bad("hd-chif"))return err("Indiquez le chargé d'affaires.");
+    if(!(m>0)&&bad("hd-mt"))return err("Indiquez le montant signé HT.");if((!dt||dt>td)&&bad("hd-date"))return err("Indiquez la date de signature (pas dans le futur) : c'est elle qui range le montant dans le bon mois de l'objectif.");
     const at=new Date(dt+"T12:00:00").toISOString(),num=v("hd-num"),ob=v("hd-objet");
     const doc={societe:soc,client:cl,chiffreur:ch,metier:v("hd-met"),commune:v("hd-commune"),montant:m,typeClient:"client",source:HD,
       objet:(num?"Devis "+num+(ob?" – ":""):"")+ob,ref:makeRef(),statut:"signe",saisiPar:me,createdAt:at,closedAt:at,
@@ -914,6 +915,7 @@ function openDetail(id){
       <div class="steps" id="d-st">${stBtns}</div>
       <div class="grid2">
         <label class="field"><span>Montant du devis HT (€)</span><input type="number" id="d-mt" min="0" step="1" value="${esc(d.montant||"")}"></label>
+        ${d.statut==="signe"?`<label class="field"><span>Date de signature <em>*</em></span><input type="date" id="d-clos" value="${esc(String(d.closedAt||"").slice(0,10))}" max="${new Date().toISOString().slice(0,10)}"></label>`:""}
         <label class="field"><span>Date de visite</span><input type="date" id="d-vd" value="${esc(d.visiteDate)}"></label>
         <label class="field" id="d-pw" ${d.statut==="perdu"||d.statut==="sanssuite"?"":"hidden"}><span id="d-pwl">${d.statut==="sanssuite"?"Pourquoi on ne la traite pas ?":"Pourquoi perdu ?"} <b style="color:var(--alert)">*</b></span><select id="d-perte" required>${motifOpts(d.statut,String(d.motifPerte||"").split(" : ")[0])}</select></label>
         <label class="field" id="d-pw2" ${d.statut==="perdu"||d.statut==="sanssuite"?"":"hidden"}><span>Précision <span id="d-p2r">${String(d.motifPerte||"").startsWith("Autre")?'<b style="color:var(--alert)">*</b>':"(facultatif)"}</span></span><input id="d-perte2" value="${esc(String(d.motifPerte||"").split(" : ").slice(1).join(" : "))}" placeholder="ex. concurrent 15 % moins cher, client a reporté à 2027…"></label>
@@ -968,6 +970,8 @@ function openDetail(id){
       const el=!mp?$("#d-perte"):$("#d-perte2");el.style.borderColor="var(--alert)";el.focus();el.scrollIntoView({block:"center"});toast(m);return}
     if((st==="envoye"||st==="signe")&&!(Number($("#d-mt").value)>0)){const m="Indique le montant HT du devis : sans montant, il ne compte pas dans les totaux.";$("#f-err").textContent=m;$("#f-err").hidden=false;const el=$("#d-mt");el.style.borderColor="var(--alert)";el.focus();el.scrollIntoView({block:"center"});toast(m,true);return}
     const patch={...f,statut:st,montant:$("#d-mt").value,visiteDate:$("#d-vd").value,motifPerte:st==="perdu"||st==="sanssuite"?mp+(mp2?" : "+mp2:""):""};
+    if(st==="signe"&&$("#d-clos")){const cv=$("#d-clos").value;if(!cv){const m="Indique la date de signature : c'est elle qui range le montant dans le bon mois de l'objectif.";$("#f-err").textContent=m;$("#f-err").hidden=false;$("#d-clos").style.borderColor="var(--alert)";$("#d-clos").focus();toast(m,true);return}
+      if(cv!==String(d.closedAt||"").slice(0,10))patch.closedAt=new Date(cv+"T12:00:00").toISOString()}
     const notes=[...(d.notes||[])];
     if(st!==d.statut){notes.push(note("Statut : "+ST[st]+((st==="perdu"||st==="sanssuite")&&patch.motifPerte?" ("+patch.motifPerte+")":"")+"."));
       if(st==="envoye"&&!d.envoyeAt)patch.envoyeAt=now;
