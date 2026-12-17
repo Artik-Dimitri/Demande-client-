@@ -114,6 +114,28 @@ textarea{resize:vertical;min-height:90px;line-height:1.5}
 .timeline{display:grid;gap:8px}
 .tl{display:grid;grid-template-columns:92px minmax(0,1fr);gap:10px;align-items:start;background:var(--surface);border:1px solid var(--line);border-left:4px solid var(--c3);border-radius:12px;padding:10px 12px}
 .tl .d{font:600 14px var(--f-d);color:var(--muted)}.tl a{color:var(--c2);font-weight:600;cursor:pointer}
+.pt{border:1px solid var(--line);border-left:5px solid var(--c2);border-radius:12px;background:var(--surface);margin-top:10px}
+.pt.done{border-left-color:var(--ok)}.pt.prog{border-left-color:var(--c1)}.pt.rep{border-left-color:var(--c3);opacity:.85}
+.pt>summary{list-style:none;display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:10px;align-items:center;padding:10px 12px;cursor:pointer}
+.pt>summary::-webkit-details-marker{display:none}
+.pt .no{font:700 20px var(--f-d);color:var(--c1);width:26px;text-align:center}
+.pt .ttl{font-weight:600;min-width:0;overflow-wrap:anywhere}.pt .ttl small{display:block;color:var(--muted);font-weight:400;font-size:12.5px}
+.pt .bd{padding:0 12px 12px;display:grid;gap:10px}
+.stt{display:flex;gap:4px;flex-wrap:wrap}.stt button{font:600 12.5px var(--f-b);border:1px solid var(--line);background:var(--surface);color:var(--muted);border-radius:20px;padding:3px 10px;cursor:pointer}
+.stt button[aria-pressed="true"]{color:var(--ink);background:var(--soft);border-color:var(--ink)}
+.stt button.s-done[aria-pressed="true"]{background:var(--okS);color:var(--ok);border-color:transparent}.stt button.s-prog[aria-pressed="true"]{background:var(--c1s);border-color:transparent}.stt button.s-rep[aria-pressed="true"]{background:var(--c3s);border-color:transparent}
+.sub2{font-size:12.5px;font-weight:700;color:var(--muted);text-transform:uppercase;letter-spacing:.6px}
+.pa{display:grid;grid-template-columns:auto minmax(0,2fr) minmax(0,1fr) minmax(0,140px) auto;gap:6px;align-items:center}
+@media (max-width:620px){.pa{grid-template-columns:auto minmax(0,1fr) auto}.pa .q,.pa .e{grid-column:2}}
+.prog{display:flex;align-items:center;gap:12px;flex-wrap:wrap}.prog .bar{flex:1;min-width:160px;height:10px;margin:0}
+.mini{border:0;background:none;color:var(--muted);cursor:pointer;font-size:15px;padding:4px 6px;border-radius:6px}.mini:hover{background:var(--soft);color:var(--ink)}
+.from{font-size:12.5px;color:var(--c3);font-weight:600}
+.pres{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px;align-items:center;padding:7px 0;border-top:1px solid var(--line)}
+.pres:first-of-type{border-top:0}.pres .who b{display:block}.pres .who small{color:var(--muted)}
+.tri{display:inline-flex;border:1px solid var(--line);border-radius:10px;overflow:hidden}
+.tri button{font:600 13px var(--f-b);border:0;border-left:1px solid var(--line);background:var(--surface);color:var(--muted);padding:6px 10px;cursor:pointer}
+.tri button:first-child{border-left:0}.tri button[aria-pressed="true"].p{background:var(--okS);color:var(--ok)}.tri button[aria-pressed="true"].e{background:var(--c4s);color:var(--ink)}.tri button[aria-pressed="true"].a{background:var(--koS);color:var(--ko)}
+.fx{font-size:12px;font-weight:700;color:var(--c2);background:var(--c2s);border-radius:20px;padding:1px 8px;margin-left:6px}
 mark{background:var(--c4s);color:inherit;border-radius:3px;padding:0 2px}
 </style>
 </head>
@@ -271,12 +293,19 @@ async function load(){
 /* ---------- calculs ---------- */
 const sortR=()=>R.sort((a,b)=>(b.date+b.debut).localeCompare(a.date+a.debut));
 const upcoming=()=>R.filter(r=>r.date>=todayS()).sort((a,b)=>(a.date+a.debut).localeCompare(b.date+b.debut));
-const allActions=()=>R.flatMap(r=>(r.actions||[]).map(a=>({...a,reu:r})));
-const allDecisions=()=>R.flatMap(r=>(r.decisions||[]).map(d=>({...d,reu:r}))).sort((a,b)=>b.reu.date.localeCompare(a.reu.date));
+const allActions=()=>R.flatMap(r=>[...(r.actions||[]).map(a=>({...a,reu:r})),...(r.odj||[]).flatMap(o=>(o.actions||[]).map(a=>({...a,reu:r,point:o.txt})))]);
+const findAct=(r,aid)=>(r.actions||[]).find(x=>x.id===aid)||(r.odj||[]).flatMap(o=>o.actions||[]).find(x=>x.id===aid);
+const FONCTIONS=["Président","Vice-président","Secrétaire","Trésorier","Animateur GASEL","Responsable grands comptes","Membre","Invité fournisseur","Invité"];
+const fixes=()=>M.filter(m=>m.fixe!==false&&m.actif!==false).sort((a,b)=>(FONCTIONS.indexOf(a.role)<0?99:FONCTIONS.indexOf(a.role))-(FONCTIONS.indexOf(b.role)<0?99:FONCTIONS.indexOf(b.role))||String(a.nom).localeCompare(b.nom));
+const PRES={p:["✅","Présent"],e:["🟡","Excusé"],a:["❌","Absent"]};
+function syncPart(r){const pr=r.pres||{},inv=(r.participants||[]).filter(n=>!M.some(m=>m.nom===n&&m.fixe!==false));r.participants=[...M.filter(m=>pr[m.id]==="p").map(m=>m.nom),...inv.filter(n=>!M.some(m=>m.nom===n&&pr[m.id]))]}
+const ST={todo:["⏳","À traiter"],prog:["💬","En cours"],done:["✅","Traité"],rep:["↪️","Reporté"]};
+const stOf=o=>o.statut||(o.fait?"done":"todo");
+const allDecisions=()=>R.flatMap(r=>[...(r.decisions||[]).map(d=>({...d,reu:r})),...(r.odj||[]).filter(o=>String(o.dec||"").trim()).map(o=>({id:o.id,txt:o.dec,point:o.txt,reu:r}))]).sort((a,b)=>b.reu.date.localeCompare(a.reu.date));
 const adrById=id=>A.find(a=>a.id===id);
 const crMissing=r=>r.date<todayS()&&!String(r.cr||"").trim();
 function norm(s){return String(s||"").toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g,"")}
-function hit(r){if(!q)return true;const h=norm([r.titre,r.lieu,r.ville,r.organisateur,r.cr,r.notes,r.trajet,(r.participants||[]).join(" "),(r.odj||[]).map(o=>o.txt+" "+(o.dec||"")).join(" "),(r.decisions||[]).map(d=>d.txt).join(" "),(r.actions||[]).map(a=>a.txt+" "+a.qui).join(" "),(adrById(r.hotel)||{}).nom,(adrById(r.resto)||{}).nom].join(" "));return norm(q).split(/\s+/).every(w=>h.includes(w))}
+function hit(r){if(!q)return true;const h=norm([r.titre,r.lieu,r.ville,r.organisateur,r.cr,r.notes,r.trajet,(r.participants||[]).join(" "),(r.odj||[]).map(o=>o.txt+" "+(o.dec||"")+" "+(o.notes||"")+" "+(o.porteur||"")+" "+(o.actions||[]).map(a=>a.txt+" "+a.qui).join(" ")).join(" "),(r.decisions||[]).map(d=>d.txt).join(" "),(r.actions||[]).map(a=>a.txt+" "+a.qui).join(" "),(adrById(r.hotel)||{}).nom,(adrById(r.resto)||{}).nom].join(" "));return norm(q).split(/\s+/).every(w=>h.includes(w))}
 function hl(s){s=esc(s);if(!q)return s;norm(q).split(/\s+/).filter(Boolean).forEach(w=>{const re=new RegExp("("+w.replace(/[.*+?^${}()|[\]\\]/g,"\\$&")+")","gi");s=s.replace(re,"<mark>$1</mark>")});return s}
 
 /* ---------- rendu ---------- */
@@ -301,18 +330,18 @@ function renderKpis(){
 }
 function renderTabs(){
   const open=allActions().filter(a=>!a.fait).length;
-  const T=[["reunions","📅 Réunions",R.length],["actions","✅ Actions",open],["decisions","⚖️ Décisions",allDecisions().length],["carnet","🏨 Carnet d'adresses",A.length],["membres","👥 Membres",M.length]];
+  const T=[["reunions","📅 Réunions",R.length],["actions","✅ Actions",open],["decisions","⚖️ Décisions",allDecisions().length],["carnet","🏨 Carnet d'adresses",A.length],["membres","⚙️ Membres & paramétrage",M.length]];
   $("#tabs").innerHTML=T.map(([k,l,n])=>`<button class="tab" role="tab" aria-selected="${k===tab}" data-tab="${k}">${l}<span class="n">${n}</span></button>`).join("");
 }
 function rcard(r,next){
-  const d=pd(r.date),open=(r.actions||[]).filter(a=>!a.fait).length,h=adrById(r.hotel),rs=adrById(r.resto);
+  const d=pd(r.date),open=[...(r.actions||[]),...(r.odj||[]).flatMap(o=>o.actions||[])].filter(a=>!a.fait).length,h=adrById(r.hotel),rs=adrById(r.resto);
   return `<button class="rc${r.type==="visio"?" visio":""}${next?" next":""}" type="button" data-open="${r.id}">
    <div class="cal"><small>${JOURS[d.getDay()]}</small><b>${d.getDate()}</b><small>${MOIS[d.getMonth()]} ${String(d.getFullYear()).slice(2)}</small></div>
    <div style="min-width:0"><h3>${hl(r.titre||"Réunion")}</h3>
     <div class="meta"><span>${r.type==="visio"?"💻 Visio":"🏢 Présentiel"}${r.type!=="visio"&&(r.lieu||r.ville)?" · "+hl([r.lieu,r.ville].filter(Boolean).join(", ")):""}</span>${r.debut?`<span>🕘 ${esc(r.debut)}${r.fin?"–"+esc(r.fin):""}</span>`:""}${h?`<span>🏨 ${hl(h.nom)}</span>`:""}${rs?`<span>🍽️ ${hl(rs.nom)}</span>`:""}</div>
-    <div class="chips">${(r.odj||[]).length?`<span class="chip p">📋 ${r.odj.length} point${r.odj.length>1?"s":""} à l'ordre du jour</span>`:""}${(r.decisions||[]).length?`<span class="chip g">⚖️ ${r.decisions.length} décision${r.decisions.length>1?"s":""}</span>`:""}${open?`<span class="chip o">✅ ${open} action${open>1?"s":""} en cours</span>`:""}${r.date<todayS()?(crMissing(r)?`<span class="chip ko">📝 CR à écrire</span>`:`<span class="chip ok">📝 CR rédigé</span>`):""}</div>
+    <div class="chips">${(r.odj||[]).length?`<span class="chip p">📋 ${r.odj.filter(o=>stOf(o)==="done").length}/${r.odj.length} point${r.odj.length>1?"s":""} traité${r.odj.filter(o=>stOf(o)==="done").length>1?"s":""}</span>`:""}${(r.decisions||[]).length?`<span class="chip g">⚖️ ${r.decisions.length} décision${r.decisions.length>1?"s":""}</span>`:""}${open?`<span class="chip o">✅ ${open} action${open>1?"s":""} en cours</span>`:""}${r.date<todayS()?(crMissing(r)?`<span class="chip ko">📝 CR à écrire</span>`:`<span class="chip ok">📝 CR rédigé</span>`):""}</div>
    </div>
-   <div class="side">${r.date>=todayS()?`<b>${daysTo(r.date)===0?"Aujourd'hui":"J-"+daysTo(r.date)}</b>à venir`:`<b>${(r.participants||[]).length||"–"}</b>participant${(r.participants||[]).length>1?"s":""}`}</div>
+   <div class="side">${r.date>=todayS()?`<b>${daysTo(r.date)===0?"Aujourd'hui":"J-"+daysTo(r.date)}</b>à venir`:`<b>${(r.participants||[]).length||"–"}</b>présent${(r.participants||[]).length>1?"s":""}`}</div>
   </button>`}
 function vReunions(){
   sortR();const L=R.filter(hit),up=L.filter(r=>r.date>=todayS()).sort((a,b)=>a.date.localeCompare(b.date)),past=L.filter(r=>r.date<todayS());
@@ -328,13 +357,13 @@ function vActions(){
   const open=all.filter(a=>!a.fait).sort((a,b)=>(a.ech||"9999").localeCompare(b.ech||"9999")),done=all.filter(a=>a.fait).sort((a,b)=>String(b.faitLe||"").localeCompare(String(a.faitLe||"")));
   if(!all.length){$("#main").innerHTML=`<div class="empty"><b>Aucune action</b>Les actions se notent dans chaque réunion (onglet « Décisions & actions ») et remontent toutes ici.</div>`;return}
   const row=a=>`<div class="row${a.fait?" done":""}"><input type="checkbox" class="ck" data-act="${a.reu.id}|${a.id}" ${a.fait?"checked":""} aria-label="Action faite">
-    <div class="tx"><div>${hl(a.txt)}</div><div class="sub">${a.qui?"👤 "+hl(a.qui)+" · ":""}${a.ech?`<span class="${!a.fait&&a.ech<todayS()?"late":""}">📆 ${esc(fd(a.ech))}</span> · `:""}<a data-open="${a.reu.id}" style="color:var(--c2);cursor:pointer;font-weight:600">${esc(fd(a.reu.date))}</a></div></div><span></span></div>`;
+    <div class="tx"><div>${hl(a.txt)}</div><div class="sub">${a.point?`<span class="from">📋 ${hl(a.point)}</span> · `:""}${a.qui?"👤 "+hl(a.qui)+" · ":""}${a.ech?`<span class="${!a.fait&&a.ech<todayS()?"late":""}">📆 ${esc(fd(a.ech))}</span> · `:""}<a data-open="${a.reu.id}" style="color:var(--c2);cursor:pointer;font-weight:600">${esc(fd(a.reu.date))}</a></div></div><span></span></div>`;
   $("#main").innerHTML=`${open.length?`<div class="grp">À faire · ${open.length}</div><div class="cards">${open.map(row).join("")}</div>`:`<div class="empty"><b>🏆 Tout est fait !</b>Aucune action en attente.</div>`}${done.length?`<div class="grp">Faites · ${done.length}</div><div class="cards">${done.slice(0,40).map(row).join("")}</div>`:""}`;
 }
 function vDecisions(){
   const L=allDecisions().filter(d=>!q||norm(d.txt+" "+d.reu.titre).includes(norm(q)));
   if(!L.length){$("#main").innerHTML=`<div class="empty"><b>Aucune décision</b>Note les décisions dans chaque réunion : elles forment ici l'historique de la commission.</div>`;return}
-  $("#main").innerHTML=`<div class="timeline">${L.map(d=>`<div class="tl"><div class="d">${esc(fd(d.reu.date).replace(/^\S+ /,""))}</div><div><div>${hl(d.txt)}</div><div class="hint">${d.reu.type==="visio"?"💻":"🏢"} <a data-open="${d.reu.id}">${esc(d.reu.titre||"Réunion")}</a></div></div></div>`).join("")}</div>`;
+  $("#main").innerHTML=`<div class="timeline">${L.map(d=>`<div class="tl"><div class="d">${esc(fd(d.reu.date).replace(/^\S+ /,""))}</div><div><div>${hl(d.txt)}</div><div class="hint">${d.point?`<span class="from">📋 ${hl(d.point)}</span> · `:""}${d.reu.type==="visio"?"💻":"🏢"} <a data-open="${d.reu.id}">${esc(d.reu.titre||"Réunion")}</a></div></div></div>`).join("")}</div>`;
 }
 function stars(n){n=+n||0;return n?`<span class="stars" aria-label="${n} sur 5">${"★".repeat(n)}${"☆".repeat(5-n)}</span>`:""}
 function vCarnet(){
@@ -349,11 +378,20 @@ function vCarnet(){
     <button class="btn sm ghost" type="button" data-adr="${a.id}">Modifier</button></div>`}).join("")}</div>`;
 }
 function vMembres(){
-  const L=M.filter(m=>!q||norm([m.nom,m.soc,m.ville,m.role,m.notes].join(" ")).includes(norm(q))).sort((a,b)=>String(a.nom).localeCompare(b.nom));
-  $("#main").innerHTML=`<div class="toolbar"><button class="btn" id="b-mbr" type="button">+ Ajouter un membre</button><span class="hint">Les membres se cochent ensuite comme participants dans chaque réunion.</span></div>
-   ${L.length?`<div class="gridc">${L.map(m=>{const n=R.filter(r=>(r.participants||[]).includes(m.nom)&&r.date<=todayS()).length;return `<div class="adr lieu"><div class="em">👤</div><div style="min-width:0"><h3>${hl(m.nom)}</h3><div class="sub">${[m.role,m.soc,m.ville].filter(Boolean).map(hl).join(" · ")}</div>
-    ${m.tel?`<div class="sub">📞 ${esc(m.tel)}</div>`:""}${m.mail?`<div class="sub">✉️ ${esc(m.mail)}</div>`:""}${m.notes?`<div style="margin-top:4px">${hl(m.notes)}</div>`:""}<div class="hint">${n} réunion${n>1?"s":""} ensemble</div></div>
-    <button class="btn sm ghost" type="button" data-mbr="${m.id}">Modifier</button></div>`}).join("")}</div>`:`<div class="empty"><b>Aucun membre</b>Ajoute les membres de la commission : nom, société, rôle, coordonnées.</div>`}`;
+  const L=M.filter(m=>!q||norm([m.nom,m.soc,m.ville,m.role,m.notes].join(" ")).includes(norm(q)));
+  const past=R.filter(r=>r.date<=todayS()),taux=m=>{const P=past.filter(r=>r.pres&&r.pres[m.id]);if(!P.length)return null;return Math.round(P.filter(r=>r.pres[m.id]==="p").length/P.length*100)};
+  const card=m=>{const t=taux(m),n=past.filter(r=>(r.participants||[]).includes(m.nom)).length;return `<div class="adr ${m.fixe===false?"resto":"lieu"}"${m.actif===false?' style="opacity:.55"':""}><div class="em">${m.fixe===false?"🎟️":"👤"}</div><div style="min-width:0"><h3>${hl(m.nom)}${m.fixe!==false?'<span class="fx">permanent</span>':""}</h3>
+    <div class="sub">${[m.role?"<b>"+hl(m.role)+"</b>":"",m.soc?hl(m.soc):"",m.ville?hl(m.ville):""].filter(Boolean).join(" · ")}</div>
+    ${m.tel?`<div class="sub">📞 ${esc(m.tel)}</div>`:""}${m.mail?`<div class="sub">✉️ ${esc(m.mail)}</div>`:""}${m.notes?`<div style="margin-top:4px">${hl(m.notes)}</div>`:""}
+    <div class="hint">${n} réunion${n>1?"s":""} ensemble${t!==null?` · présence ${t} %`:""}${m.actif===false?" · ne fait plus partie de la commission":""}</div></div>
+    <button class="btn sm ghost" type="button" data-mbr="${m.id}">Modifier</button></div>`};
+  const fx=L.filter(m=>m.fixe!==false&&m.actif!==false),inv=L.filter(m=>m.fixe===false&&m.actif!==false),old=L.filter(m=>m.actif===false);
+  $("#main").innerHTML=`<div class="card" style="margin-bottom:12px"><h3>⚙️ Paramétrage de la commission</h3>
+    <p class="hint" style="margin:0 0 10px">Les <b>membres permanents</b> apparaissent dans chaque réunion : tu n'as plus qu'à cliquer sur Présent, Excusé ou Absent. Les <b>invités</b> (fournisseurs, intervenants) se cochent seulement quand ils viennent.</p>
+    <div style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn pri" id="b-mbr" type="button">+ Ajouter une personne</button></div></div>
+   ${fx.length?`<div class="grp">Membres permanents · ${fx.length}</div><div class="gridc">${fx.map(card).join("")}</div>`:`<div class="empty"><b>Aucun membre permanent</b>Ajoute les membres de la commission avec leur fonction : président, animateur GASEL, membres…</div>`}
+   ${inv.length?`<div class="grp">Invités · ${inv.length}</div><div class="gridc">${inv.map(card).join("")}</div>`:""}
+   ${old.length?`<div class="grp">Anciens membres · ${old.length}</div><div class="gridc">${old.map(card).join("")}</div>`:""}`;
 }
 
 /* ---------- fiche réunion ---------- */
@@ -378,20 +416,47 @@ function sInfos(){const r=cur;return `<div class="card"><h3>📅 La réunion</h3
    <label class="fld"><span>Ville</span><input data-f="ville" value="${esc(r.ville)}"></label>`}
    <label class="fld"><span>Organisée par</span><input data-f="organisateur" value="${esc(r.organisateur)}"></label>
   </div>${r.type==="visio"&&r.visio?`<p style="margin:10px 0 0"><a class="btn sm" target="_blank" rel="noopener" href="${esc(r.visio)}">💻 Rejoindre la visio</a></p>`:""}</div>
-  <div class="card"><h3>👥 Participants</h3>${M.length?`<div class="pick">${M.map(m=>`<button type="button" data-part="${esc(m.nom)}" aria-pressed="${(r.participants||[]).includes(m.nom)}">${esc(m.nom)}${m.soc?" · "+esc(m.soc):""}</button>`).join("")}</div>`:`<p class="hint">Ajoute d'abord les membres dans l'onglet 👥 Membres, ou tape un nom ci-dessous.</p>`}
-   <div class="add"><input id="part-new" placeholder="Autre participant (invité, fournisseur…)"><button class="btn sm" type="button" id="part-add">Ajouter</button></div>
+  <div class="card"><h3>👥 Présences</h3>${(()=>{const F=fixes(),pr=r.pres||{},np=F.filter(m=>pr[m.id]==="p").length,ne=F.filter(m=>pr[m.id]==="e").length,na=F.filter(m=>pr[m.id]==="a").length;
+     if(!F.length)return `<p class="hint">Ajoute les membres permanents dans l'onglet ⚙️ Membres & paramétrage : ils apparaîtront ici pour chaque réunion.</p>`;
+     return `<div class="prog" style="margin-bottom:6px"><span class="hint">✅ ${np} présent${np>1?"s":""} · 🟡 ${ne} excusé${ne>1?"s":""} · ❌ ${na} absent${na>1?"s":""} · ${F.length-np-ne-na} à pointer</span><button class="btn sm" type="button" id="all-p">Tout le monde présent</button></div>
+      ${F.map(m=>`<div class="pres"><div class="who"><b>${esc(m.nom)}</b><small>${esc([m.role,m.soc].filter(Boolean).join(" · "))}</small></div><div class="tri" role="group" aria-label="Présence de ${esc(m.nom)}">${Object.entries(PRES).map(([k,[e,l]])=>`<button type="button" class="${k}" data-pres="${m.id}|${k}" aria-pressed="${pr[m.id]===k}" title="${l}">${e} <span>${l}</span></button>`).join("")}</div></div>`).join("")}`})()}</div>
+  <div class="card"><h3>🎟️ Invités</h3>${M.filter(m=>m.fixe===false&&m.actif!==false).length?`<div class="pick">${M.filter(m=>m.fixe===false&&m.actif!==false).map(m=>`<button type="button" data-part="${esc(m.nom)}" aria-pressed="${(r.participants||[]).includes(m.nom)}">${esc(m.nom)}${m.soc?" · "+esc(m.soc):""}</button>`).join("")}</div>`:`<p class="hint" style="margin:0">Fournisseurs, intervenants… Ajoute-les dans le paramétrage comme « invité ponctuel », ou tape un nom ci-dessous.</p>`}
+   <div class="add"><input id="part-new" placeholder="Autre invité (nom, société)"><button class="btn sm" type="button" id="part-add">Ajouter</button></div>
    ${(r.participants||[]).filter(n=>!M.some(m=>m.nom===n)).length?`<div class="pick" style="margin-top:8px">${r.participants.filter(n=>!M.some(m=>m.nom===n)).map(n=>`<button type="button" data-part="${esc(n)}" aria-pressed="true">${esc(n)} ✕</button>`).join("")}</div>`:""}</div>
   <div class="card"><h3>🔗 Documents</h3><p class="hint" style="margin:0 0 8px">Lien vers la présentation, le CR officiel GASEL, un fichier OneDrive…</p>
    ${(r.liens||[]).map((l,i)=>`<div class="li"><span class="num">🔗</span><a href="${esc(l.u)}" target="_blank" rel="noopener" style="padding-top:7px;color:var(--c2);font-weight:600;overflow-wrap:anywhere">${esc(l.t||l.u)}</a><button class="x" type="button" data-dellien="${i}" aria-label="Retirer">✕</button></div>`).join("")}
    <div class="add"><input id="ln-t" placeholder="Nom (ex. Présentation fournisseur)"><input id="ln-u" placeholder="https://…"><button class="btn sm" type="button" id="ln-add">Ajouter</button></div></div>
-  <div class="card" style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn" type="button" id="dup">📄 Préparer la suivante (même format, mêmes participants)</button><button class="btn danger" type="button" id="del">Supprimer la réunion</button></div>`}
+  <div class="card" style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn" type="button" id="dup">📄 Préparer la suivante (même lieu, même format)</button><button class="btn danger" type="button" id="del">Supprimer la réunion</button></div>`}
 function listEd(key,ph,withDec){const L=cur[key]||[];return `${L.map((o,i)=>`<div class="li"><span class="num">${i+1}</span><div style="min-width:0">
    <input data-li="${key}|${i}|txt" value="${esc(o.txt)}">${withDec?`<div class="dec"><input data-li="${key}|${i}|dec" value="${esc(o.dec||"")}" placeholder="Ce qui a été dit / décidé sur ce point"></div>`:""}</div>
    <button class="x" type="button" data-delli="${key}|${i}" aria-label="Retirer">✕</button></div>`).join("")}
    <div class="add"><input data-addin="${key}" placeholder="${esc(ph)}"><button class="btn sm" type="button" data-addli="${key}">Ajouter</button></div>`}
-function sOdj(){return `<div class="card"><h3>📋 Ordre du jour</h3><p class="hint" style="margin:0 0 8px">Un point par ligne. Pendant la réunion, note sous chaque point ce qui a été dit.</p>${listEd("odj","Nouveau point (ex. Négociation tarifs 2027 avec …)",true)}</div>`}
-function sDec(){const r=cur;return `<div class="card"><h3>⚖️ Décisions prises</h3>${listEd("decisions","Nouvelle décision (ex. Remise de 3 % accordée par …)")}</div>
-  <div class="card"><h3>✅ Actions à suivre</h3>${(r.actions||[]).map((a,i)=>`<div class="li"><input type="checkbox" class="ck" style="margin-top:8px" data-actf="${i}" ${a.fait?"checked":""} aria-label="Faite"><div class="f2" style="grid-template-columns:minmax(0,2fr) minmax(0,1fr) minmax(0,1fr)">
+let openPts=new Set();
+function sOdj(){const r=cur,L=r.odj||[],n=L.length,dn=L.filter(o=>stOf(o)==="done").length,dur=L.reduce((a,o)=>a+(+o.duree||0),0);
+  const prev=R.filter(x=>x.id!==r.id&&x.date<=r.date).flatMap(x=>(x.odj||[]).filter(o=>o.aReprendre).map(o=>({o,x})));
+  return `<div class="card"><h3>📋 Ordre du jour</h3>
+   ${n?`<div class="prog"><b>${dn}/${n} point${n>1?"s":""} traité${dn>1?"s":""}</b><div class="bar"><i style="width:${dn/n*100}%"></i></div>${dur?`<span class="hint">⏱️ ${dur} min prévues</span>`:""}</div>`:`<p class="hint" style="margin:0">Un point par sujet. Ouvre un point pour noter les échanges, la décision et les actions qui en sortent.</p>`}
+   ${prev.length?`<div class="row" style="margin-top:10px;border-color:var(--c3)"><span>↪️</span><div class="tx">${prev.length} point${prev.length>1?"s":""} reporté${prev.length>1?"s":""} d'une réunion précédente<div class="sub">${prev.map(p=>esc(p.o.txt)).join(" · ")}</div></div><button class="btn sm" type="button" id="pull-rep">Les reprendre ici</button></div>`:""}
+   ${L.map((o,i)=>{const st=stOf(o),A=o.actions||[],ao=A.filter(a=>!a.fait).length,op=openPts.has(o.id)||(!openPts.size&&i===0&&st!=="done");return `<details class="pt ${st}" data-pid="${o.id}" ${op?"open":""}>
+    <summary><span class="no">${i+1}</span><span class="ttl">${esc(o.txt)||"<i>Point sans titre</i>"}<small>${ST[st][0]} ${ST[st][1]}${o.porteur?" · 👤 "+esc(o.porteur):""}${o.duree?" · ⏱️ "+esc(o.duree)+" min":""}${o.notes?" · 📝 notes":""}${String(o.dec||"").trim()?" · ⚖️ décision":""}${A.length?` · ✅ ${A.length-ao}/${A.length} action${A.length>1?"s":""}`:""}${o.reporteDe?` · <span class="from">↪️ reporté du ${esc(fd(o.reporteDe))}</span>`:""}</small></span>
+     <span><button class="mini" type="button" data-oup="${i}" title="Monter" aria-label="Monter le point">▲</button><button class="mini" type="button" data-odown="${i}" title="Descendre" aria-label="Descendre le point">▼</button></span></summary>
+    <div class="bd">
+     <div class="f2" style="grid-template-columns:minmax(0,3fr) minmax(0,1.2fr) minmax(0,.8fr)">
+      <label class="fld"><span>Sujet</span><input data-o="${i}|txt" value="${esc(o.txt)}"></label>
+      <label class="fld"><span>Présenté par</span><input data-o="${i}|porteur" value="${esc(o.porteur||"")}" list="dl-mbr"></label>
+      <label class="fld"><span>Durée (min)</span><input type="number" min="0" step="5" data-o="${i}|duree" value="${esc(o.duree||"")}"></label></div>
+     <div class="stt" role="group" aria-label="Statut du point">${Object.entries(ST).map(([k,[e,l]])=>`<button type="button" class="s-${k}" data-ost="${i}|${k}" aria-pressed="${st===k}">${e} ${l}</button>`).join("")}</div>
+     <label class="fld"><span>📝 Échanges, chiffres, arguments</span><textarea data-o="${i}|notes" style="min-height:110px" placeholder="Ce qui a été présenté, les chiffres, les positions de chacun…">${esc(o.notes||"")}</textarea></label>
+     <label class="fld"><span>⚖️ Décision</span><input data-o="${i}|dec" value="${esc(o.dec||"")}" placeholder="Ce qui a été décidé sur ce point (vide si rien)"></label>
+     <div><div class="sub2">✅ Actions du point</div>
+      ${A.map((a,j)=>`<div class="pa" style="margin-top:6px"><input type="checkbox" class="ck" data-oaf="${i}|${j}" ${a.fait?"checked":""} aria-label="Faite"><input data-oa="${i}|${j}|txt" value="${esc(a.txt)}" placeholder="Quoi"><input class="q" data-oa="${i}|${j}|qui" value="${esc(a.qui||"")}" placeholder="Qui" list="dl-mbr"><input class="e" type="date" data-oa="${i}|${j}|ech" value="${esc(a.ech||"")}"><button class="x mini" type="button" data-oadel="${i}|${j}" aria-label="Retirer l'action">✕</button></div>`).join("")}
+      <div class="add"><input data-oain="${i}" placeholder="Nouvelle action sur ce point (Entrée pour ajouter)"><button class="btn sm" type="button" data-oaadd="${i}">Ajouter</button></div></div>
+     <div style="display:flex;gap:8px;flex-wrap:wrap;justify-content:space-between"><button class="btn sm" type="button" data-orep="${i}">↪️ Reporter à la prochaine réunion</button><button class="btn sm danger" type="button" data-odel="${i}">Retirer le point</button></div>
+    </div></details>`}).join("")}
+   <div class="add"><input data-addin="odj" placeholder="Nouveau point (ex. Négociation tarifs 2027 avec …)"><button class="btn sm" type="button" data-addli="odj">Ajouter</button></div>
+   <datalist id="dl-mbr">${[...new Set([...M.map(m=>m.nom),...(r.participants||[]),"Dimitri"])].map(n=>`<option value="${esc(n)}">`).join("")}</datalist></div>`}
+function sDec(){const r=cur,po=(r.odj||[]).filter(o=>String(o.dec||"").trim()||(o.actions||[]).length);return `${po.length?`<div class="card"><h3>📋 Sorties des points de l'ordre du jour</h3>${po.map(o=>`<div class="li"><span class="num">•</span><div style="min-width:0"><b>${esc(o.txt)}</b>${String(o.dec||"").trim()?`<div>⚖️ ${esc(o.dec)}</div>`:""}${(o.actions||[]).map(a=>`<div class="hint">${a.fait?"✅":"⬜"} ${esc(a.txt)}${a.qui?" — "+esc(a.qui):""}${a.ech?" · "+esc(fd(a.ech)):""}</div>`).join("")}</div><span></span></div>`).join("")}<p class="hint" style="margin:8px 0 0">Ça se modifie dans l'onglet 📋 Ordre du jour.</p></div>`:""}<div class="card"><h3>⚖️ Autres décisions</h3>${listEd("decisions","Nouvelle décision (ex. Remise de 3 % accordée par …)")}</div>
+  <div class="card"><h3>✅ Autres actions</h3>${(r.actions||[]).map((a,i)=>`<div class="li"><input type="checkbox" class="ck" style="margin-top:8px" data-actf="${i}" ${a.fait?"checked":""} aria-label="Faite"><div class="f2" style="grid-template-columns:minmax(0,2fr) minmax(0,1fr) minmax(0,1fr)">
     <input data-ac="${i}|txt" value="${esc(a.txt)}" placeholder="Quoi"><input data-ac="${i}|qui" value="${esc(a.qui)}" placeholder="Qui"><input type="date" data-ac="${i}|ech" value="${esc(a.ech)}"></div><button class="x" type="button" data-delac="${i}" aria-label="Retirer">✕</button></div>`).join("")}
    <div class="add"><input id="ac-t" placeholder="Nouvelle action"><input id="ac-q" placeholder="Qui" value="Dimitri" style="max-width:140px"><input id="ac-e" type="date" style="max-width:160px"><button class="btn sm" type="button" id="ac-add">Ajouter</button></div></div>`}
 function sCr(){const r=cur;return `<div class="card"><h3>📝 Compte rendu</h3><p class="hint" style="margin:0 0 8px">Rédige ici, ou clique sur « Préparer le brouillon » : l'ordre du jour, les décisions et les actions sont repris automatiquement.</p>
@@ -415,10 +480,16 @@ function sLogi(){const r=cur,F=r.frais||{},h=adrById(r.hotel),rs=adrById(r.resto
 function draftCr(){const r=cur,L=[];
   L.push((r.titre||"Réunion commission grand compte GASEL").toUpperCase());
   L.push(fd(r.date)+(r.debut?", "+r.debut+(r.fin?"–"+r.fin:""):"")+" · "+(r.type==="visio"?"Visio":[r.lieu,r.ville].filter(Boolean).join(", ")||"Présentiel"));
-  if((r.participants||[]).length)L.push("Participants : "+r.participants.join(", "));
-  L.push("");if((r.odj||[]).length){L.push("ORDRE DU JOUR");r.odj.forEach((o,i)=>{L.push((i+1)+". "+o.txt);if(o.dec)L.push("   → "+o.dec)});L.push("")}
-  if((r.decisions||[]).length){L.push("DÉCISIONS");r.decisions.forEach(d=>L.push("• "+d.txt));L.push("")}
-  if((r.actions||[]).length){L.push("ACTIONS");r.actions.forEach(a=>L.push("• "+a.txt+(a.qui?" — "+a.qui:"")+(a.ech?" (pour le "+fd(a.ech)+")":"")));L.push("")}
+  {const pr=r.pres||{},F=M.filter(m=>pr[m.id]),nm=m=>m.nom+(m.role?" ("+m.role+")":"");
+   const P=F.filter(m=>pr[m.id]==="p").map(nm),E=F.filter(m=>pr[m.id]==="e").map(nm),A=F.filter(m=>pr[m.id]==="a").map(nm),I=(r.participants||[]).filter(n=>!M.some(m=>m.nom===n&&m.fixe!==false));
+   if(P.length)L.push("Présents : "+P.join(", "));if(I.length)L.push("Invités : "+I.join(", "));if(E.length)L.push("Excusés : "+E.join(", "));if(A.length)L.push("Absents : "+A.join(", "));
+   if(!P.length&&!I.length&&(r.participants||[]).length)L.push("Participants : "+r.participants.join(", "))}
+  L.push("");if((r.odj||[]).length){L.push("ORDRE DU JOUR");r.odj.forEach((o,i)=>{const st=stOf(o);L.push((i+1)+". "+o.txt+(o.porteur?" (présenté par "+o.porteur+")":"")+(st==="rep"?" — reporté":""));
+    if(String(o.notes||"").trim())String(o.notes).trim().split(/\n+/).forEach(l=>L.push("   "+l));
+    if(String(o.dec||"").trim())L.push("   → Décision : "+o.dec);
+    (o.actions||[]).forEach(a=>L.push("   • Action : "+a.txt+(a.qui?" — "+a.qui:"")+(a.ech?" (pour le "+fd(a.ech)+")":"")));L.push("")})}
+  if((r.decisions||[]).length){L.push("AUTRES DÉCISIONS");r.decisions.forEach(d=>L.push("• "+d.txt));L.push("")}
+  if((r.actions||[]).length){L.push("AUTRES ACTIONS");r.actions.forEach(a=>L.push("• "+a.txt+(a.qui?" — "+a.qui:"")+(a.ech?" (pour le "+fd(a.ech)+")":"")));L.push("")}
   L.push("Prochaine réunion : ");return L.join("\n")}
 function printCr(){const r=cur,w=window.open("","_blank");if(!w){toast("Autorise les fenêtres pour ce site");return}
   const body=esc(r.cr||draftCr()).replace(/^([A-ZÉÈÀ][A-ZÉÈÀÇ' ]{3,})$/gm,"<h2>$1</h2>").replace(/\n/g,"<br>");
@@ -449,18 +520,21 @@ function openAdr(id,kind,thenReu){
   const d=$("#a-del");if(d)d.onclick=()=>{if(d.dataset.ok!=="1"){d.dataset.ok="1";d.textContent="Confirmer la suppression";return}A=A.filter(x=>x.id!==a.id);delKey("adr/"+a.id).catch(()=>{});$("#ov").hidden=true;render();toast("Adresse supprimée")};
 }
 function openMbr(id){
-  const m=id?M.find(x=>x.id===id):{id:uid(),nom:"",soc:"",ville:"",role:"",tel:"",mail:"",notes:""};const isNew=!id;
+  const m=id?M.find(x=>x.id===id):{id:uid(),nom:"",soc:"",ville:"",role:"Membre",tel:"",mail:"",notes:"",fixe:true};const isNew=!id;
   $("#ov").innerHTML=`<div class="sheet" role="dialog" aria-modal="true" style="width:min(620px,100%)"><div class="sh-h" style="padding-bottom:12px"><div class="t"><h2>${isNew?"Nouveau membre":"Modifier le membre"}</h2><button class="btn sm" type="button" data-close>Fermer</button></div></div>
    <form class="sh-b" id="mbrf"><div class="card"><div class="f2">
     <label class="fld" style="grid-column:1/-1"><span>Nom</span><input id="m-nom" value="${esc(m.nom)}" required></label>
     <label class="fld"><span>Société</span><input id="m-soc" value="${esc(m.soc)}"></label><label class="fld"><span>Ville</span><input id="m-ville" value="${esc(m.ville)}"></label>
-    <label class="fld"><span>Rôle (président, animateur GASEL…)</span><input id="m-role" value="${esc(m.role)}"></label><label class="fld"><span>Téléphone</span><input id="m-tel" value="${esc(m.tel)}"></label>
+    <label class="fld"><span>Fonction dans la commission</span><input id="m-role" value="${esc(m.role||"")}" list="dl-fct" placeholder="Président, Membre, Invité fournisseur…"><datalist id="dl-fct">${FONCTIONS.map(f=>`<option value="${f}">`).join("")}</datalist></label><label class="fld"><span>Téléphone</span><input id="m-tel" value="${esc(m.tel)}"></label>
     <label class="fld" style="grid-column:1/-1"><span>Mail</span><input id="m-mail" value="${esc(m.mail)}"></label>
+    <div class="fld" style="grid-column:1/-1"><span>Statut</span><div class="seg" id="m-fx"><button type="button" data-v="1" aria-pressed="${m.fixe!==false}">👤 Membre permanent</button><button type="button" data-v="0" aria-pressed="${m.fixe===false}">🎟️ Invité ponctuel</button></div></div>
+    <label style="grid-column:1/-1;display:flex;gap:8px;align-items:center"><input type="checkbox" id="m-old" style="width:auto" ${m.actif===false?"checked":""}> Ne fait plus partie de la commission (gardé dans l'historique)</label>
     <label class="fld" style="grid-column:1/-1"><span>Notes</span><textarea id="m-notes" style="min-height:70px">${esc(m.notes)}</textarea></label>
    </div></div><div style="display:flex;gap:8px;justify-content:space-between;flex-wrap:wrap">${isNew?"<span></span>":`<button class="btn danger" type="button" id="m-del">Supprimer</button>`}<button class="btn pri" type="submit">Enregistrer</button></div></form></div>`;
-  $("#ov").hidden=false;
+  $("#ov").hidden=false;let fixe=m.fixe!==false;
+  $("#m-fx").onclick=e=>{const b=e.target.closest("button");if(!b)return;fixe=b.dataset.v==="1";$("#m-fx").querySelectorAll("button").forEach(x=>x.setAttribute("aria-pressed",x===b))};
   $("#mbrf").onsubmit=e=>{e.preventDefault();const nom=$("#m-nom").value.trim();if(!nom){$("#m-nom").focus();return}
-    const old=m.nom;Object.assign(m,{nom,soc:$("#m-soc").value.trim(),ville:$("#m-ville").value.trim(),role:$("#m-role").value.trim(),tel:$("#m-tel").value.trim(),mail:$("#m-mail").value.trim(),notes:$("#m-notes").value.trim()});
+    const old=m.nom;Object.assign(m,{nom,soc:$("#m-soc").value.trim(),ville:$("#m-ville").value.trim(),role:$("#m-role").value.trim(),tel:$("#m-tel").value.trim(),mail:$("#m-mail").value.trim(),notes:$("#m-notes").value.trim(),fixe,actif:!$("#m-old").checked});
     if(isNew)M.push(m);save("mbr/"+m.id,m,true);
     if(old&&old!==nom)R.forEach(r=>{const i=(r.participants||[]).indexOf(old);if(i>=0){r.participants[i]=nom;save("reu/"+r.id,r,true)}});
     $("#ov").hidden=true;render();toast(isNew?"Membre ajouté":"Membre enregistré")};
@@ -471,11 +545,11 @@ function openMbr(id){
 function bind(){
   $("#tabs").onclick=e=>{const b=e.target.closest("[data-tab]");if(!b)return;tab=b.dataset.tab;try{localStorage.setItem("gasel-tab",tab)}catch(_){}render()};
   $("#q").oninput=e=>{q=e.target.value.trim();({reunions:vReunions,actions:vActions,decisions:vDecisions,carnet:vCarnet,membres:vMembres})[tab]()};
-  $("#b-new").onclick=()=>{const last=sortR()[0],r=newReu({participants:last?[...(last.participants||[])]:[]});R.push(r);save("reu/"+r.id,r,true);tab="reunions";render();openReu(r.id,"infos");toast("Réunion créée : complète la date et le lieu")};
+  $("#b-new").onclick=()=>{const r=newReu({participants:[]});pullReported(r);R.push(r);save("reu/"+r.id,r,true);tab="reunions";render();openReu(r.id,"infos");toast("Réunion créée : complète la date et le lieu")};
   $("#b-adr").onclick=()=>openAdr(null,"hotel");
   $("#main").addEventListener("click",e=>{const o=e.target.closest("[data-open]");if(o){openReu(o.dataset.open,"infos");return}
     const a=e.target.closest("[data-adr]");if(a){openAdr(a.dataset.adr);return}const m=e.target.closest("[data-mbr]");if(m){openMbr(m.dataset.mbr);return}if(e.target.closest("#b-mbr"))openMbr(null)});
-  $("#main").addEventListener("change",e=>{const c=e.target.closest("[data-act]");if(!c)return;const[rid,aid]=c.dataset.act.split("|"),r=R.find(x=>x.id===rid),a=(r.actions||[]).find(x=>x.id===aid);if(!a)return;
+  $("#main").addEventListener("change",e=>{const c=e.target.closest("[data-act]");if(!c)return;const[rid,aid]=c.dataset.act.split("|"),r=R.find(x=>x.id===rid),a=findAct(r,aid);if(!a)return;
     a.fait=c.checked;a.faitLe=c.checked?todayS():"";save("reu/"+r.id,r,true);if(a.fait){boom();toast("Action bouclée 💪")}render()});
   const ov=$("#ov");
   ov.addEventListener("click",e=>{
@@ -483,11 +557,23 @@ function bind(){
     const st=e.target.closest("[data-st]");if(st){stab=st.dataset.st;drawSheet();return}
     if(!cur)return;const r=cur;
     const ty=e.target.closest("[data-type]");if(ty){r.type=ty.dataset.type;commit();drawSheet();return}
+    const pz=e.target.closest("[data-pres]");if(pz){const[id,k]=pz.dataset.pres.split("|");r.pres=r.pres||{};r.pres[id]=r.pres[id]===k?undefined:k;if(!r.pres[id])delete r.pres[id];syncPart(r);commit();drawSheet();return}
+    if(e.target.closest("#all-p")){r.pres=r.pres||{};fixes().forEach(m=>{if(!r.pres[m.id])r.pres[m.id]="p"});syncPart(r);commit();drawSheet();return}
     const p=e.target.closest("[data-part]");if(p){const n=p.dataset.part,P=r.participants=r.participants||[];const i=P.indexOf(n);if(i>=0)P.splice(i,1);else P.push(n);commit();drawSheet();return}
     if(e.target.closest("#part-add")){const v=$("#part-new").value.trim();if(v&&!(r.participants||[]).includes(v)){(r.participants=r.participants||[]).push(v);commit();drawSheet()}return}
     if(e.target.closest("#ln-add")){const u=$("#ln-u").value.trim();if(!u)return;(r.liens=r.liens||[]).push({t:$("#ln-t").value.trim(),u:/^https?:/.test(u)?u:"https://"+u});commit();drawSheet();return}
     const dl=e.target.closest("[data-dellien]");if(dl){r.liens.splice(+dl.dataset.dellien,1);commit();drawSheet();return}
-    const al=e.target.closest("[data-addli]");if(al){const k=al.dataset.addli,inp=ov.querySelector(`[data-addin="${k}"]`),v=inp.value.trim();if(!v){inp.focus();return}(r[k]=r[k]||[]).push({id:uid(),txt:v});commit();drawSheet();const n=ov.querySelector(`[data-addin="${k}"]`);if(n)n.focus();return}
+    const al=e.target.closest("[data-addli]");if(al){const k=al.dataset.addli,inp=ov.querySelector(`[data-addin="${k}"]`),v=inp.value.trim();if(!v){inp.focus();return}const it={id:uid(),txt:v};if(k==="odj"){it.statut="todo";it.actions=[];openPts.add(it.id)}(r[k]=r[k]||[]).push(it);commit();drawSheet();const n=ov.querySelector(`[data-addin="${k}"]`);if(n)n.focus();return}
+    const pt=e.target.closest("summary");if(pt&&!e.target.closest("button")){const d=pt.parentElement;setTimeout(()=>{d.open?openPts.add(d.dataset.pid):openPts.delete(d.dataset.pid)},0)}
+    const up=e.target.closest("[data-oup],[data-odown]");if(up){e.preventDefault();const i=+(up.dataset.oup??up.dataset.odown),j=up.dataset.oup!==undefined?i-1:i+1,L=r.odj;if(j<0||j>=L.length)return;[L[i],L[j]]=[L[j],L[i]];commit();drawSheet();return}
+    const os=e.target.closest("[data-ost]");if(os){const[i,k]=os.dataset.ost.split("|"),o=r.odj[+i],was=stOf(o);o.statut=k;o.fait=k==="done";if(k!=="rep")o.aReprendre=false;openPts.add(o.id);commit();drawSheet();if(k==="done"&&was!=="done"){const all=r.odj.every(x=>stOf(x)==="done"||stOf(x)==="rep");if(all){boom();toast("Ordre du jour bouclé 🎉")}}return}
+    const oaa=e.target.closest("[data-oaadd]");if(oaa){const i=+oaa.dataset.oaadd,inp=ov.querySelector(`[data-oain="${i}"]`),v=inp.value.trim();if(!v){inp.focus();return}const o=r.odj[i];(o.actions=o.actions||[]).push({id:uid(),txt:v,qui:"Dimitri",ech:"",fait:false});openPts.add(o.id);commit();drawSheet();const n=ov.querySelector(`[data-oain="${i}"]`);if(n)n.focus();return}
+    const oad=e.target.closest("[data-oadel]");if(oad){const[i,j]=oad.dataset.oadel.split("|").map(Number);r.odj[i].actions.splice(j,1);commit();drawSheet();return}
+    const orp=e.target.closest("[data-orep]");if(orp){const o=r.odj[+orp.dataset.orep],nx=R.filter(x=>x.id!==r.id&&x.date>r.date).sort((a,b)=>a.date.localeCompare(b.date))[0];o.statut="rep";o.fait=false;
+      if(nx){(nx.odj=nx.odj||[]).push({id:uid(),txt:o.txt,porteur:o.porteur||"",duree:o.duree||"",notes:o.notes?"Reporté — notes de la réunion du "+fd(r.date)+" :\n"+o.notes:"",statut:"todo",reporteDe:r.date,actions:[]});o.reporteVers=nx.id;save("reu/"+nx.id,nx,true);toast("Point ajouté à la réunion du "+fd(nx.date))}
+      else{o.aReprendre=true;toast("Point mis de côté : il sera proposé à la prochaine réunion créée")}commit();drawSheet();return}
+    const od=e.target.closest("[data-odel]");if(od){if(od.dataset.ok!=="1"){od.dataset.ok="1";od.textContent="Confirmer : retirer le point";return}r.odj.splice(+od.dataset.odel,1);commit();drawSheet();return}
+    if(e.target.closest("#pull-rep")){pullReported(r);commit();drawSheet();return}
     const di=e.target.closest("[data-delli]");if(di){const[k,i]=di.dataset.delli.split("|");r[k].splice(+i,1);commit();drawSheet();return}
     if(e.target.closest("#ac-add")){const t=$("#ac-t").value.trim();if(!t){$("#ac-t").focus();return}(r.actions=r.actions||[]).push({id:uid(),txt:t,qui:$("#ac-q").value.trim(),ech:$("#ac-e").value,fait:false});commit();drawSheet();$("#ac-t").focus();return}
     const da=e.target.closest("[data-delac]");if(da){r.actions.splice(+da.dataset.delac,1);commit();drawSheet();return}
@@ -496,24 +582,30 @@ function bind(){
     if(e.target.closest("#cr-print")){printCr();return}
     const na=e.target.closest("[data-newadr]");if(na){openAdr(null,na.dataset.newadr,true);return}
     const ad=e.target.closest("[data-adr]");if(ad){openAdr(ad.dataset.adr,null,true);return}
-    if(e.target.closest("#dup")){const d=pd(r.date);d.setMonth(d.getMonth()+1);const n=newReu({titre:r.titre,type:r.type,lieu:r.lieu,ville:r.ville,visio:r.visio,organisateur:r.organisateur,debut:r.debut,fin:r.fin,participants:[...(r.participants||[])],
+    if(e.target.closest("#dup")){const d=pd(r.date);d.setMonth(d.getMonth()+1);const n=newReu({titre:r.titre,type:r.type,lieu:r.lieu,ville:r.ville,visio:r.visio,organisateur:r.organisateur,debut:r.debut,fin:r.fin,participants:[],
         odj:(r.actions||[]).filter(a=>!a.fait).length?[{id:uid(),txt:"Point sur les actions de la réunion du "+fd(r.date)}]:[],date:d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0")+"-"+String(d.getDate()).padStart(2,"0")});
-      R.push(n);commit();cur=n;save("reu/"+n.id,n,true);stab="infos";drawSheet();toast("Réunion suivante préparée : vérifie la date");return}
+      pullReported(n);R.push(n);commit();cur=n;save("reu/"+n.id,n,true);stab="infos";drawSheet();toast("Réunion suivante préparée : vérifie la date");return}
     const del=e.target.closest("#del");if(del){if(del.dataset.ok!=="1"){del.dataset.ok="1";del.textContent="Confirmer : supprimer définitivement";return}R=R.filter(x=>x.id!==r.id);delKey("reu/"+r.id).catch(()=>{});ov.hidden=true;cur=null;render();toast("Réunion supprimée");return}
   });
   ov.addEventListener("input",e=>{if(!cur)return;const r=cur,t=e.target;
     if(t.dataset.f){r[t.dataset.f]=t.value;save("reu/"+r.id,r);if(t.dataset.f==="titre"||t.dataset.f==="date"){const h=$("#sh-t");if(h)h.textContent=(r.titre||"Réunion")+" · "+fd(r.date)}return}
     if(t.dataset.li){const[k,i,f]=t.dataset.li.split("|");r[k][+i][f]=t.value;save("reu/"+r.id,r);return}
     if(t.dataset.ac){const[i,f]=t.dataset.ac.split("|");r.actions[+i][f]=t.value;save("reu/"+r.id,r);return}
+    if(t.dataset.o){const[i,f]=t.dataset.o.split("|");r.odj[+i][f]=t.value;save("reu/"+r.id,r);if(f==="txt"){const tt=t.closest("details").querySelector(".ttl");if(tt&&tt.firstChild)tt.firstChild.textContent=t.value}return}
+    if(t.dataset.oa){const[i,j,f]=t.dataset.oa.split("|");r.odj[+i].actions[+j][f]=t.value;save("reu/"+r.id,r);return}
     if(t.dataset.fr){r.frais=r.frais||{};r.frais[t.dataset.fr]=t.value;save("reu/"+r.id,r);return}});
   ov.addEventListener("change",e=>{if(!cur)return;const r=cur,t=e.target;
     if(t.matches("select[data-f]")){r[t.dataset.f]=t.value;commit();drawSheet();return}
     if(t.dataset.f==="type"||t.dataset.f==="date"){commit();return}
     if(t.dataset.fr){drawSheet();return}
+    if(t.dataset.oaf!==undefined){const[i,j]=t.dataset.oaf.split("|").map(Number),a=r.odj[i].actions[j];a.fait=t.checked;a.faitLe=t.checked?todayS():"";openPts.add(r.odj[i].id);commit();if(a.fait)boom();drawSheet();return}
     if(t.dataset.actf!==undefined){const a=r.actions[+t.dataset.actf];a.fait=t.checked;a.faitLe=t.checked?todayS():"";commit();if(a.fait)boom();drawSheet()}});
-  ov.addEventListener("keydown",e=>{if(e.key!=="Enter")return;const t=e.target;if(t.dataset.addin){e.preventDefault();ov.querySelector(`[data-addli="${t.dataset.addin}"]`).click()}else if(t.id==="ac-t"||t.id==="ac-q"){e.preventDefault();$("#ac-add").click()}else if(t.id==="part-new"){e.preventDefault();$("#part-add").click()}});
+  ov.addEventListener("keydown",e=>{if(e.key!=="Enter")return;const t=e.target;if(t.dataset.oain!==undefined){e.preventDefault();ov.querySelector(`[data-oaadd="${t.dataset.oain}"]`).click();return}if(t.dataset.addin){e.preventDefault();ov.querySelector(`[data-addli="${t.dataset.addin}"]`).click()}else if(t.id==="ac-t"||t.id==="ac-q"){e.preventDefault();$("#ac-add").click()}else if(t.id==="part-new"){e.preventDefault();$("#part-add").click()}});
   document.addEventListener("keydown",e=>{if(e.key==="Escape"&&!ov.hidden){ov.hidden=true;cur=null;render()}});
 }
+function pullReported(target){let n=0;R.forEach(x=>{if(x.id===target.id)return;let ch=false;(x.odj||[]).forEach(o=>{if(!o.aReprendre)return;
+    (target.odj=target.odj||[]).push({id:uid(),txt:o.txt,porteur:o.porteur||"",duree:o.duree||"",notes:o.notes?"Reporté — notes de la réunion du "+fd(x.date)+" :\n"+o.notes:"",statut:"todo",reporteDe:x.date,actions:[]});
+    o.aReprendre=false;o.reporteVers=target.id;ch=true;n++});if(ch)save("reu/"+x.id,x,true)});if(n)toast(n+" point"+(n>1?"s":"")+" reporté"+(n>1?"s":"")+" repris à l'ordre du jour");return n}
 function confirmInline(btn,msg){if(btn.dataset.ok==="1")return true;btn.dataset.ok="1";btn.textContent="✨ "+msg+" (re-clique)";setTimeout(()=>{btn.dataset.ok="";btn.textContent="✨ Préparer le brouillon"},4000);return false}
 
 (async()=>{try{if(!(await load()))return;try{tab=localStorage.getItem("gasel-tab")||"reunions"}catch(_){}$("#app").hidden=false;bind();render()}
