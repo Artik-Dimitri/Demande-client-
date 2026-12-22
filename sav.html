@@ -42,6 +42,13 @@ html.embed header.top .brand{display:none}html.embed header.top{justify-content:
 .file small{font-size:12px;color:var(--muted)}
 .nvalert{display:flex;width:100%;align-items:center;gap:10px;text-align:left;font:inherit;font-size:14px;font-weight:600;background:var(--surface);color:var(--ink);border:1.5px solid var(--late);border-left-width:6px;border-radius:10px;padding:10px 14px;margin-bottom:10px;cursor:pointer}
 .nvalert b{color:var(--late)}
+.ncalert{border-color:#B8901A}.ncalert b{color:#9a7712}
+.ncpanel{--c:#9a7712;background:var(--surface);border:1px solid var(--line);border-radius:10px;padding:12px 14px;margin:-4px 0 12px}
+.nctab{display:flex;flex-direction:column}
+.ncrow{display:grid;grid-template-columns:90px minmax(0,1fr) 130px 150px auto;gap:10px;align-items:center;padding:7px 0;border-top:1px solid var(--line);font-size:14px}
+.ncrow:first-child{border-top:0}.ncrow.ncig{opacity:.55}
+.linkb{background:none;border:0;color:var(--muted);text-decoration:underline;font:inherit;font-size:13px;cursor:pointer;padding:6px 0 0}
+@media (max-width:700px){.ncrow{grid-template-columns:1fr auto}.ncrow>span{grid-column:1}}
 .file .hrs{order:8;font-size:12px;font-weight:700;color:var(--ink);margin-top:3px;font-variant-numeric:tabular-nums}
 .file .late{order:9;align-self:flex-start;margin-top:4px;background:var(--latebg);color:var(--late);font-size:12px;font-weight:700;border-radius:999px;padding:1px 8px}
 .bar{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-bottom:10px}
@@ -149,6 +156,8 @@ html.embed header.top .brand{display:none}html.embed header.top{justify-content:
 <div id="journal" class="journal" hidden></div>
 <button type="button" class="nvalert" id="nvalert" hidden></button>
 <button type="button" class="nvalert svalert" id="svalert" hidden></button>
+<button type="button" class="nvalert ncalert" id="ncalert" aria-expanded="false" aria-controls="ncpanel" hidden></button>
+<div class="ncpanel" id="ncpanel" hidden></div>
 <div class="findp" id="findp" hidden></div>
 <div class="files" id="files"></div>
 <div class="bar">
@@ -261,7 +270,7 @@ const SC=["User.Read","Sites.ReadWrite.All"],SCA=["Sites.Manage.All"];
 const M=window.__MSAL_FAKE||window.msal;
 let app,account,siteId,listId,ME="",EMAIL="";
 const ids={};           /* Title -> id de l'élément SharePoint */
-let C={cats:{},cli:{},users:{},ivs:{},vals:{},apl:{},manu:{},valsAt:""};   /* cache partagé lu dans Organilog */
+let C={cats:{},cli:{},users:{},ivs:{},vals:{},apl:{},manu:{},nocat:{},valsAt:""};   /* cache partagé lu dans Organilog */
 let A={};               /* actions faites ici, par dossier : a/<clé> */
 let busy=false,essai=false,lastSync=0;
 try{essai=localStorage.getItem("sav-essai")==="1"}catch(e){}
@@ -293,7 +302,7 @@ async function put(k,v){const f={Valeur:JSON.stringify(v)};
 async function pull(){const out={};let u=`/sites/${siteId}/lists/${listId}/items?$expand=fields($select=Title,Valeur)&$top=500`;
   while(u){const r=await gx("GET",u);(r.value||[]).forEach(it=>{const t=it.fields&&it.fields.Title;if(!t)return;ids[t]=it.id;try{out[t]=JSON.parse(it.fields.Valeur||"{}")}catch(e){}});u=r["@odata.nextLink"]}
   return out}
-const CK=["cats","cli","users","ivs","vals","apl","manu","meta"];const CKD=CK.filter(k=>k!=="meta");
+const CK=["cats","cli","users","ivs","vals","apl","manu","nocat","meta"];const CKD=CK.filter(k=>k!=="meta");
 function applyPull(o){A={};for(const k in o){if(k.startsWith("a/"))A[k.slice(2)]=o[k]}
   for(const k of CK){const v=o["cache/"+k];if(!v)continue;if(k==="meta"){C.valsAt=v.valsAt||"";C.champIds=v.champIds||null;C.opts=v.opts||{}}else C[k]=v}}
 let lastSaved={};
@@ -323,6 +332,10 @@ async function syncOrg(){
     const mdOf={};fresh.forEach(i=>mdOf[i.id]=i.md||"");need.forEach(id=>{if(C.cats[id])C.cats[id][3]=mdOf[id]});
     fresh.forEach(i=>{const c=C.cats[i.id];if(c&&CFG.cats[c[0]])C.ivs[i.id]={...i,cat:c[0],par:c[1]};else if(C.manu&&C.manu[i.id]&&C.ivs[i.id])C.ivs[i.id]={...C.ivs[i.id],...i};else delete C.ivs[i.id]});
     Object.keys(C.ivs).forEach(id=>{const x=C.ivs[id],d=x.dd||x.pd;if(d>=start&&d<=end&&!seen.has(id))delete C.ivs[id]});
+    /* interventions sans type (ni SAV, ni maintenance, ni chantier) : Organilog ne permet pas de le rendre obligatoire */
+    {const nc={};fresh.forEach(i=>{const c=C.cats[i.id];if(!c||!noCat(c[0]))return;if(c[1]&&c[1]!==i.id&&c[1]!=="0")return;if((i.dd||i.pd||"")<DEP())return;
+      nc[i.id]={id:i.id,n:i.n,c:i.c,u:i.u,dd:i.dd||"",pd:i.pd||"",f:i.f?1:0}});
+      Object.values(C.nocat||{}).forEach(x=>{if(x.apl&&!nc[x.id])nc[x.id]=x});C.nocat=nc}
     const keepCat=new Set([...seen,...Object.keys(C.ivs)]);Object.keys(C.cats).forEach(id=>{if(!keepCat.has(id))delete C.cats[id]});
     /* champs « Suite intervention » d'Organilog (relus toutes les 6 h) : si la liste change (champ recréé en menu déroulant…), tout est relu */
     try{if(!C.champsAt||Date.now()-C.champsAt>6*3600e3){setSync("Champs Organilog…");const r=await relais("sav=champs");const L=(r.ch||[]).filter(c=>/suite/i.test(c.nom));
@@ -340,10 +353,12 @@ async function syncOrg(){
       const needA=r.iv.filter(i=>!i.cat&&(!C.cats[i.id]||(C.cats[i.id][3]||"")!==(i.md||""))).map(i=>i.id);
       for(let i=0;i<needA.length;i+=300){const rc=await relais("sav=cat&ids="+needA.slice(i,i+300).join(","));Object.assign(C.cats,rc.cats)}
       r.iv.forEach(i=>{if(needA.includes(i.id)&&C.cats[i.id])C.cats[i.id][3]=i.md||""});
-      const na={};r.iv.forEach(i=>{const cat=i.cat||(C.cats[i.id]||[])[0];if(CFG.cats[cat])na[i.id]={...i,cat}});C.apl=na;C.aplErr=""}
+      const na={};r.iv.forEach(i=>{const cat=i.cat||(C.cats[i.id]||[])[0];if(CFG.cats[cat])na[i.id]={...i,cat}});
+      Object.keys(C.nocat).forEach(id=>{if(C.nocat[id].apl)delete C.nocat[id]});
+      r.iv.forEach(i=>{if(i.cat||!C.cats[i.id]||!noCat(C.cats[i.id][0]))return;C.nocat[i.id]={id:i.id,n:i.n,c:i.c,u:i.u,dd:i.dd||"",pd:i.pd||"",f:0,apl:1}});C.apl=na;C.aplErr=""}
     catch(e){if(e.message==="redirect")throw e;C.aplErr=e.message}
     /* noms des clients manquants */
-    const nc=[...new Set(Object.values(C.ivs).concat(Object.values(C.apl||{})).map(i=>i.c))].filter(c=>c&&!C.cli[c]);
+    const nc=[...new Set(Object.values(C.ivs).concat(Object.values(C.apl||{}),Object.values(C.nocat||{})).map(i=>i.c))].filter(c=>c&&!C.cli[c]);
     for(let i=0;i<nc.length;i+=300){const r=await relais("sav=cli&ids="+nc.slice(i,i+300).join(","));Object.assign(C.cli,r.clients);nc.slice(i,i+300).forEach(c=>{if(!C.cli[c])C.cli[c]={t:"Client n° "+c,v:""}})}
     await saveCache();
     lastSync=Date.now();setSync("Organilog lu à "+nowS().slice(11));
@@ -583,6 +598,19 @@ function cardHours(f,all){
     Object.values(C.ivs).forEach(x=>{if(!x.f||!x.dd||(catF&&CFG.cats[x.cat]!==catF))return;const v=hOf(x);if(x.dd>=w&&x.dd<=t)hw+=v;if(x.dd.slice(0,7)===m)hmo+=v});
     return "⏱ "+hTxt(hw)+" cette sem. · "+hTxt(hmo)+" ce mois"}
   return ""}
+const noCat=v=>v===undefined||v===null||v===""||v==="0"||v===0;
+const isZZZ=c=>/^\s*(zzz|aaa)\b/i.test(((C.cli[c]||{}).t)||"");
+let ncOpen=false,ncVoirIgn=false;
+function ncList(){return Object.values(C.nocat||{}).filter(x=>!isZZZ(x.c))}
+function ncAlert(){const el=$("#ncalert"),pn=$("#ncpanel");if(!el)return;const all=ncList(),L=all.filter(x=>!(A["nc-"+x.id]||{}).ign),ig=all.length-L.length;
+  el.hidden=!L.length&&!ncOpen;
+  el.innerHTML=L.length?`🏷️ <span><b>${L.length} intervention${L.length>1?"s":""} sans type</b> dans Organilog : ni SAV, ni maintenance, ni chantier. Elles n'entrent pas dans le suivi tant que le type n'est pas choisi.</span><span style="margin-left:auto">${ncOpen?"Fermer ‹":"Voir ›"}</span>`:`🏷️ <span>Plus aucune intervention sans type 👍</span><span style="margin-left:auto">Fermer ‹</span>`;
+  el.setAttribute("aria-expanded",ncOpen);pn.hidden=!ncOpen;if(!ncOpen)return;
+  const S=(ncVoirIgn?all:L).slice().sort((a,b)=>String(b.dd||b.pd||"9").localeCompare(String(a.dd||a.pd||"9")));
+  pn.innerHTML=`<p class="num" style="margin:0 0 8px">Choisis le type (SAV, Maintenance ou Chantier) directement dans Organilog : au prochain actualiser, l'intervention sort d'ici et rejoint le suivi si c'est un SAV ou une maintenance. Les clients ZZZ (heures, trajets, dépôt…) ne sont pas comptés.</p>
+  <div class="nctab">${S.map(x=>{const cl=C.cli[x.c]||{t:"Client n° "+x.c},ig=(A["nc-"+x.id]||{}).ign;
+    return `<div class="ncrow${ig?" ncig":""}"><b>n° ${esc(x.n)}</b><span>${esc(cl.t)}${cl.v?` <span class="num">· ${esc(cl.v)}</span>`:""}</span><span class="num">${x.apl?"à planifier":x.f?"faite le "+fd(x.dd):"prévue le "+fd(x.pd)}</span><span class="num">👷 ${esc(x.u?techN(x.u):"–")}</span>${ig?`<button type="button" class="act ghost" data-ncun="${esc(x.id)}">Remettre</button>`:`<button type="button" class="act ghost" data-ncign="${esc(x.id)}" title="Pas une vraie intervention client : ne plus l'afficher">Ignorer</button>`}</div>`}).join("")||"<p class='num'>Rien à afficher.</p>"}</div>
+  ${ig?`<button type="button" class="linkb" data-nctog>${ncVoirIgn?"Masquer":"Voir"} les ignorées (${ig})</button>`:""}`}
 function nvAlert(){const L=DOS.filter(d=>d.file==="planif"&&!d.a.ign&&(!catF||d.cat===catF)&&stepOf(d)===0),el=$("#nvalert");if(!el)return;
   el.hidden=!L.length;if(L.length)el.innerHTML=`⚠️ <span><b>${L.length} intervention${L.length>1?"s":""} planifiée${L.length>1?"s":""} pas validée${L.length>1?"s":""}</b> dans Organilog : date passée, pas clôturée. Faite et oubliée, ou pas faite ?</span><span style="margin-left:auto">Voir ›</span>`}
 function svAlert(){const el=$("#svalert");if(!el)return;const L=DOS.filter(d=>!d.a.ign&&(!catF||d.cat===catF)&&svLate(d));el.hidden=!L.length;
@@ -590,7 +618,7 @@ function svAlert(){const el=$("#svalert");if(!el)return;const L=DOS.filter(d=>!d
     el.innerHTML=`⏰ <span><b>${L.length} relance${L.length>1?"s":""} sans réponse</b> depuis ${SV_J} jours ou plus : ${Object.entries(by).map(([k,n])=>FILES.find(f=>f.k===k).n+" ("+n+")").join(", ")}. Relancer ?</span><span style="margin-left:auto">Voir ›</span>`}}
 let render=function(){
   DOS=build();IGN=DOS.filter(d=>d.a.ign);if(!voirIgn)DOS=DOS.filter(d=>!d.a.ign);
-  nvAlert();svAlert();
+  nvAlert();svAlert();ncAlert();
   $("#files").innerHTML=FILES.map(f=>{const all=DOS.filter(d=>d.file===f.k&&(!catF||d.cat===catF)),lt=all.filter(d=>isLate(f,d)).length;
     const hl=cardHours(f,all);
     const nsv=all.filter(svLate).length;return `<button type="button" class="file" style="--c:${f.c}" data-f="${f.k}" aria-pressed="${f.k===cur}">${nsv?`<span class="late svb">⏰ ${nsv} sans réponse</span>`:""}${lt?`<span class="late">${f.urg?"🚨 "+lt+" urgente"+(lt>1?"s":""):f.k==="planif"?"⚠️ "+lt+" pas validée"+(lt>1?"s":""):lt+" en retard"}</span>`:""}<span class="lab">${f.ico} ${f.n}</span><b>${all.length}</b><small>${f.sub}</small>${hl?`<span class="hrs">${hl}</span>`:""}</button>`}).join("");
@@ -675,6 +703,10 @@ $("#findp").addEventListener("click",async e=>{
     const to=x.f?{1:"fac",2:"piece",3:"devis",4:"pas",5:"gar"}[v]:"planif";FOUND=null;$("#fres").innerHTML="";$("#fn").value="";
     cur=to;step=-1;sel.clear();saveVue();render();toast("n° "+x.n+" ajoutée au suivi");$("#list").scrollIntoView({behavior:"smooth",block:"start"})}});
 $("#svalert").addEventListener("click",()=>{const g=$("#svalert").dataset.go;if(g){cur=g;step=-1;sel.clear();saveVue();render();const l=$("#list");if(l)l.scrollIntoView({behavior:"smooth",block:"start"})}});
+$("#ncalert").addEventListener("click",()=>{ncOpen=!ncOpen;ncAlert()});
+$("#ncpanel").addEventListener("click",e=>{const g=e.target.closest("[data-ncign]"),u=e.target.closest("[data-ncun]");
+  if(g||u){const id=(g||u).dataset[g?"ncign":"ncun"],k="nc-"+id;A[k]={ign:g?1:0,par:ME,le:nowS()};saveA(k);toast(g?"Ignorée : elle ne s'affiche plus":"Remise dans la liste");ncAlert();return}
+  if(e.target.closest("[data-nctog]")){ncVoirIgn=!ncVoirIgn;ncAlert()}});
 $("#nvalert").addEventListener("click",()=>{cur="planif";step=0;sel.clear();render();const l=$("#list");if(l)l.scrollIntoView({behavior:"smooth",block:"start"})});
 $("#files").addEventListener("click",e=>{const b=e.target.closest("[data-f]");if(!b)return;cur=b.dataset.f;step=-1;sel.clear();saveVue();render()});
 $("#steps").addEventListener("click",e=>{const b=e.target.closest("[data-s]");if(!b)return;step=+b.dataset.s;sel.clear();render()});
