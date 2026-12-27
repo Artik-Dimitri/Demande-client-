@@ -193,6 +193,8 @@ body.vboard .wrap{max-width:none}
 .col.wide{grid-column:1/-1;max-height:none}
 .col.wide .cards{display:grid;grid-template-columns:repeat(auto-fill,minmax(260px,1fr));overflow:visible;align-items:start}
 .col.wide .ch .n{margin-left:8px}.col.wide .ch .wb{margin-left:auto}
+.kdue{display:inline-flex;align-items:center;gap:3px;font-size:12px;color:var(--muted);border:1px solid var(--line);border-radius:7px;padding:1px 6px;cursor:pointer}
+.kdue input{font:inherit;font-size:12px;border:0;background:transparent;color:inherit;padding:1px 0;max-width:118px}
 .kmore{font:inherit;font-size:12px;color:var(--muted);background:transparent;border:1px dashed var(--line);border-radius:8px;padding:6px;cursor:pointer}
 .kempty{font-size:12.5px;color:var(--muted);text-align:center;padding:14px 6px}
 .legend{display:flex;gap:14px;flex-wrap:wrap;font-size:12px;color:var(--muted);margin:2px 0 10px}
@@ -217,7 +219,7 @@ body:not(.vboard) #board,body:not(.vboard) #legend{display:none}
 </header>
 <div id="journal" class="journal" hidden></div>
 <div class="meteo" id="meteo"></div>
-<div class="legend" id="legend"><span><i class="dot" style="background:#2f8a5b"></i>Dans les temps</span><span><i class="dot" style="background:#d98a12"></i>Ça commence à traîner</span><span><i class="dot" style="background:#c5372c"></i>En retard</span><span>· Clique une carte pour tout voir.</span><span class="links"><button type="button" class="linkb" id="voirgar" style="color:#C5372C">🛡️ Non facturables</button><button type="button" class="linkb" id="voirfini">✅ Voir les terminés</button></span></div>
+<div class="legend" id="legend"><span><i class="dot" style="background:#2f8a5b"></i>Dans les temps</span><span><i class="dot" style="background:#d98a12"></i>Ça commence à traîner</span><span><i class="dot" style="background:#c5372c"></i>En retard</span><span>· À planifier : 🎯 note la date voulue par le client, pas de retard avant. · Clique une carte pour tout voir.</span><span class="links"><button type="button" class="linkb" id="voirgar" style="color:#C5372C">🛡️ Non facturables</button><button type="button" class="linkb" id="voirfini">✅ Voir les terminés</button></span></div>
 
 <button type="button" class="nvalert" id="nvalert" hidden></button>
 <button type="button" class="nvalert svalert" id="svalert" hidden></button>
@@ -514,7 +516,13 @@ function estOf(x){const pe=x.pe||{},ks=Object.keys(pe);
   return {h:CFG.estDef[CFG.cats[x.cat]]||CFG.estDef.SAV,ok:0}}
 const estD=d=>d.ivs.reduce((s,x)=>s+estOf(x).h,0);
 const hTxt=n=>{const m=Math.round(n*60);return Math.floor(m/60)+" h"+(m%60?String(m%60).padStart(2,"0"):"")};
-const isLate=(f,d)=>(SVF.includes(f.k)&&svPend(d)&&!svLate(d))?false:f.k==="planif"?stepOf(d)===0:f.k==="apl"?(urg(d)||aplAge(d)>(d.cat==="SAV"?2:14)):f.k!=="fini"&&stepOf(d)===0&&!d.retour&&ageOf(d)!=null&&ageOf(d)>f.seuil;
+/* À planifier : une demande peut être pour dans plusieurs semaines ou mois.
+   Avec une date (Organilog ou « pour le » saisi ici) : en retard seulement si la date est passée.
+   Sans date : à surveiller après 2 j (SAV) / 14 j (maintenance), en retard après 7 j / 30 j. */
+const APL_SURV={SAV:2,Maintenance:14},APL_RET={SAV:7,Maintenance:30},APL_AVANT={SAV:3,Maintenance:7};
+const aplDue=d=>(d.a&&d.a.due)||(d.apl&&d.apl.pd)||"";
+const aplLate=d=>{if(urg(d))return true;const due=aplDue(d);if(due)return due<today();return aplAge(d)>(APL_RET[d.cat]||7)};
+const isLate=(f,d)=>(SVF.includes(f.k)&&svPend(d)&&!svLate(d))?false:f.k==="planif"?stepOf(d)===0:f.k==="apl"?aplLate(d):f.k!=="fini"&&stepOf(d)===0&&!d.retour&&ageOf(d)!=null&&ageOf(d)>f.seuil;
 /* suivi des relances (Pièces, Devis, À repasser) : demande fournisseur, relance, attente client, réponse reçue */
 const SV=[["fourn","📨 Demande fournisseur"],["relance","🔁 Fournisseur relancé"],["client","📞 Attente réponse client"],["rep","✅ Réponse reçue"]];
 const SV_J=3;   /* alerte « sans réponse » au bout de 3 jours */
@@ -620,7 +628,7 @@ function aplRow(f,d){const x=d.apl,cl=C.cli[d.c]||{t:"Client n° "+d.c,v:""},ag=
   return `<div class="row${lt?" lt":""}${d.a.ign?" ignr":""}" style="--c:${urg(d)?"var(--late)":f.c}"><input type="checkbox" data-sel="${d.key}" ${sel.has(d.key)?"checked":""} aria-label="Sélectionner ${esc(cl.t)}">
   <div style="min-width:0"><div class="rt">${nob([x.n])}${esc(cl.t)}${cl.v?` <span class="num">· 📍 ${esc(cl.v)}</span>`:""}</div>
   <div class="meta"><span class="tag ${d.cat==="SAV"?"cat-s":"cat-m"}">${d.cat}</span>${urg(d)?`<span class="tag" style="border-color:var(--late);color:var(--late);font-weight:700">🚨 Urgente</span>`:pr&&pr[0]!=="Basse"?"":pr?`<span class="tag">${pr[0]}</span>`:""}
-   <span>enregistrée le ${fd(x.ad)}</span><span class="tag">⏱ ${estOf(x).ok?"":"≈ "}${hTxt(estOf(x).h)}</span><span class="ag${lt?" l":""}">${ag===0?"aujourd'hui":"il y a "+ag+" j"}</span>${x.u?`<span class="tag">👷 ${esc(techN(x.u))} · sans date</span>`:x.pd?`<span class="tag">📅 ${fd(x.pd)} · sans tech</span>`:""}${x.k?`<span class="tag">contrat</span>`:""}</div>
+   <span>enregistrée le ${fd(x.ad)}</span><span class="tag">⏱ ${estOf(x).ok?"":"≈ "}${hTxt(estOf(x).h)}</span><span class="ag${lt?" l":""}">${ag===0?"aujourd'hui":"il y a "+ag+" j"}</span>${x.u?`<span class="tag">👷 ${esc(techN(x.u))} · sans date</span>`:x.pd?`<span class="tag">📅 ${fd(x.pd)} · sans tech</span>`:""}${d.a.due?`<span class="tag">🎯 pour le ${fd(d.a.due)}</span>`:""}${x.k?`<span class="tag">contrat</span>`:""}</div>
   ${x.nom||x.pc?`<div class="com">${esc([x.nom,x.pc].filter(Boolean).join(" · ").slice(0,500))}</div>`:""}
   <details class="hist"><summary>🕘 Historique (${(d.a.h||[]).length+1})</summary><ol><li>${esc(fd(x.ad))} ${esc(String(x.ad).slice(11,16))} · <b>Organilog</b> intervention n° ${esc(x.n)} enregistrée</li>${(d.a.h||[]).map(e=>`<li>${esc(fd(e.t))} ${esc(String(e.t).slice(11,16))} · <b>${esc(e.w)}</b> ${esc(e.q)}</li>`).join("")}</ol></details></div>
   <div class="right">${d.a.ign?"":w?`<span class="taken${w===ME?" me":""}">👤 ${esc(w===ME?"Moi":w.split(" ")[0])}</span>${w===ME?`<button type="button" class="take" data-lacher="${d.key}">Lâcher</button>`:""}`:`<button type="button" class="take" data-take="${d.key}">✋ Je planifie</button>`}
@@ -825,13 +833,18 @@ function ageLvl(f,d){
   if(f.k==="fini")return 9;
   if(isLate(f,d)||svLate(d))return 2;
   if(f.k==="planif"){const p=d.pl.pd||"";return p&&p<=addD(today(),1)?1:0}
-  const t=f.k==="apl"?(d.cat==="SAV"?2:14):f.seuil,a=f.k==="apl"?aplAge(d):ageOf(d);
+  if(f.k==="apl"){const due=aplDue(d);if(due){const n=Math.round((new Date(due+"T12:00")-new Date(today()+"T12:00"))/864e5);return n<=(APL_AVANT[d.cat]||3)?1:0}
+    return aplAge(d)>=(APL_SURV[d.cat]||2)?1:0}
+  const t=f.seuil,a=ageOf(d);
   if(a==null||!t)return 0;return a>=t*0.5?1:0}
 function ageTxt(f,d){
   if(f.k==="planif"){const p=d.pl.pd;if(!p)return "sans date";const n=Math.round((new Date(p+"T12:00")-new Date(today()+"T12:00"))/864e5);
     return n<0?"prévue il y a "+(-n)+" j":n===0?"aujourd'hui":n===1?"demain":"le "+fd(p)}
   if(f.k==="fini"){const L=d.last||d.ivs[0];return L&&L.dd?"faite le "+fd(L.dd):""}
-  const a=f.k==="apl"?aplAge(d):ageOf(d);return a==null?"":a===0?"aujourd'hui":a+" j"}
+  if(f.k==="apl"){const due=aplDue(d);if(due){const n=Math.round((new Date(due+"T12:00")-new Date(today()+"T12:00"))/864e5);
+      return n<0?"🎯 dépassé de "+(-n)+" j":n===0?"🎯 pour aujourd'hui":"🎯 pour le "+fd(due)}
+    const a=aplAge(d);return a===0?"demandée aujourd'hui":"demandée il y a "+a+" j"}
+  const a=ageOf(d);return a==null?"":a===0?"aujourd'hui":a+" j"}
 function colList(f){
   const q=$("#q").value.trim().toLowerCase(),t=$("#tech").value,p=$("#pris").value,l=$("#late").checked;
   let L=DOS.filter(d=>d.file===f.k&&(!catF||d.cat===catF)&&(!t||d.techs.includes(t))
@@ -844,7 +857,8 @@ function colList(f){
   return L}
 /* bouton d'action rapide sur la carte */
 function quick(f,d){const k=d.key,a=d.a;
-  if(f.k==="apl")return a.pris?"":`<button type="button" class="kb" data-q="take" data-k="${k}">✋ Je planifie</button>`;
+  if(f.k==="apl"){const dp=d.apl&&d.apl.pd;return (a.pris?"":`<button type="button" class="kb" data-q="take" data-k="${k}">✋ Je planifie</button>`)
+    +(dp?"":`<label class="kdue" title="Le client veut l'intervention pour cette date : pas de retard avant">📅 <input type="date" data-due="${k}" value="${esc(a.due||"")}" aria-label="Pour le"></label>`)}
   if(f.k==="piece"&&!d.retour){const s=Math.min(a.pc||0,1);return s===0?`<button type="button" class="kb" data-q="pc1" data-k="${k}">Commandée ›</button>`:`<button type="button" class="kb full" data-q="pc2" data-k="${k}">✅ Reçue</button>`}
   if(f.k==="devis"&&!d.retour){const s=Math.min(a.dv||0,1);return s===0?`<button type="button" class="kb" data-q="dv1" data-k="${k}">Envoyé ›</button>`:`<button type="button" class="kb full" data-q="dv2" data-k="${k}">✅ Accepté</button><button type="button" class="kb" data-q="dv3" data-k="${k}">Refusé</button>`}
   if(f.k==="fac")return `<button type="button" class="kb full" data-q="fac" data-k="${k}">🧾 Facturé</button>`;
@@ -916,7 +930,10 @@ $("#board").addEventListener("click",e=>{
   const q=e.target.closest("[data-q]");if(q){e.stopPropagation();const k=q.dataset.k,w=q.dataset.q;
     if(w==="open"){OPEN=k;render();return}
     const cl=act(k,w);toast(QT[w]+(cl&&(w==="fac"||w==="clos")?" · "+cl:""));render();return}
+  if(e.target.closest(".kdue"))return;
   const c=e.target.closest("[data-open]");if(c){OPEN=c.dataset.open;render()}});
+$("#board").addEventListener("change",e=>{const i=e.target.closest("[data-due]");if(!i)return;const k=i.dataset.due,a=A[k]=A[k]||{};
+  if(i.value){a.due=i.value;log(k,"a noté : pour le "+fd(i.value))}else{delete a.due;log(k,"a retiré la date voulue")}saveA(k);toast(i.value?"🎯 Noté pour le "+fd(i.value)+" : pas de retard avant":"Date retirée");render()});
 $("#board").addEventListener("keydown",e=>{if((e.key==="Enter"||e.key===" ")&&e.target.matches("[data-open]")){e.preventDefault();OPEN=e.target.dataset.open;render()}});
 /* glisser-déposer : seulement vers « Terminés » (ou retour depuis Terminés) — le reste suit Organilog */
 let DRAG=null;
