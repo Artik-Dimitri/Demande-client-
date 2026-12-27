@@ -161,7 +161,7 @@ body.vboard .wrap{max-width:none}
 .gauge .gl{display:flex;justify-content:space-between;font-size:12px;color:var(--muted);margin-top:4px;gap:8px;flex-wrap:wrap}
 .dot{display:inline-block;width:9px;height:9px;border-radius:50%;margin-right:4px;vertical-align:0}
 .a0{--ac:#2f8a5b}.a1{--ac:#d98a12}.a2{--ac:#c5372c}.a9{--ac:var(--line)}
-.board{display:grid;grid-auto-flow:column;grid-auto-columns:minmax(232px,1fr);gap:10px;overflow-x:auto;padding-bottom:10px;align-items:start;scroll-snap-type:x proximity}
+.board{display:grid;grid-auto-flow:column;grid-auto-columns:minmax(205px,1fr);gap:10px;overflow-x:auto;padding-bottom:10px;align-items:start;scroll-snap-type:x proximity}
 .col{background:var(--soft);border:1px solid var(--line);border-top:4px solid var(--c);border-radius:12px;display:flex;flex-direction:column;min-width:0;max-height:calc(100vh - 150px);scroll-snap-align:start;transition:background .15s,box-shadow .15s}
 .col.over{background:var(--surface);box-shadow:0 0 0 2px var(--c) inset}
 .col.nodrop{opacity:.55}
@@ -186,7 +186,13 @@ body.vboard .wrap{max-width:none}
 .kc .kb{font:inherit;font-size:12px;font-weight:700;border:1px solid var(--c);color:var(--c);background:transparent;border-radius:7px;padding:3px 9px;cursor:pointer}
 .kc .kb:hover{background:var(--c);color:#fff}
 .kc .kb.full{background:var(--c);color:#fff}
-.linkb{font:inherit;font-size:12px;font-weight:600;color:var(--ok);background:transparent;border:0;padding:0;margin-left:auto;cursor:pointer;text-decoration:underline}
+.links{margin-left:auto;display:flex;gap:16px;flex-wrap:wrap}
+.linkb{font:inherit;font-size:12px;font-weight:600;color:var(--ok);background:transparent;border:0;padding:0;cursor:pointer;text-decoration:underline}
+.wb{font:inherit;font-size:13px;font-weight:700;border:1px solid var(--line);background:var(--surface);color:var(--c);border-radius:7px;padding:1px 8px;cursor:pointer;line-height:1.5}
+.wb:hover{border-color:var(--c)}
+.col.wide{grid-column:1/-1;max-height:none}
+.col.wide .cards{display:grid;grid-template-columns:repeat(auto-fill,minmax(260px,1fr));overflow:visible;align-items:start}
+.col.wide .ch .n{margin-left:8px}.col.wide .ch .wb{margin-left:auto}
 .kmore{font:inherit;font-size:12px;color:var(--muted);background:transparent;border:1px dashed var(--line);border-radius:8px;padding:6px;cursor:pointer}
 .kempty{font-size:12.5px;color:var(--muted);text-align:center;padding:14px 6px}
 .legend{display:flex;gap:14px;flex-wrap:wrap;font-size:12px;color:var(--muted);margin:2px 0 10px}
@@ -211,7 +217,7 @@ body:not(.vboard) #board,body:not(.vboard) #legend{display:none}
 </header>
 <div id="journal" class="journal" hidden></div>
 <div class="meteo" id="meteo"></div>
-<div class="legend" id="legend"><span><i class="dot" style="background:#2f8a5b"></i>Dans les temps</span><span><i class="dot" style="background:#d98a12"></i>Ça commence à traîner</span><span><i class="dot" style="background:#c5372c"></i>En retard</span><span>· Clique une carte pour tout voir.</span><button type="button" class="linkb" id="voirfini">✅ Voir les terminés</button></div>
+<div class="legend" id="legend"><span><i class="dot" style="background:#2f8a5b"></i>Dans les temps</span><span><i class="dot" style="background:#d98a12"></i>Ça commence à traîner</span><span><i class="dot" style="background:#c5372c"></i>En retard</span><span>· Clique une carte pour tout voir.</span><span class="links"><button type="button" class="linkb" id="voirgar" style="color:#C5372C">🛡️ Non facturables</button><button type="button" class="linkb" id="voirfini">✅ Voir les terminés</button></span></div>
 
 <button type="button" class="nvalert" id="nvalert" hidden></button>
 <button type="button" class="nvalert svalert" id="svalert" hidden></button>
@@ -808,7 +814,9 @@ const _r=render;render=function(){techOpts();_r()};
 
 
 /* ===================== Vue tableau ===================== */
-let VIEW="board",OPEN=null,MORE={};
+let VIEW="board",OPEN=null,MORE={},WIDE="";
+try{WIDE=localStorage.getItem("sav-wide")||""}catch(e){}
+const saveWide=()=>{try{localStorage.setItem("sav-wide",WIDE)}catch(e){}};
 try{const v=localStorage.getItem("sav-view");if(v)VIEW=v}catch(e){}
 const saveView=()=>{try{localStorage.setItem("sav-view",VIEW)}catch(e){}};
 const AGE_C=["#2f8a5b","#d98a12","#c5372c"];
@@ -857,7 +865,7 @@ function cardHTML(f,d){const cl=C.cli[d.c]||{t:"Client n° "+d.c,v:""},lv=ageLvl
    ${st||pr||svLate(d)||d.retour?`<div class="km">${st}${pr}${svLate(d)?`<span class="kp" style="color:#c5372c;border-color:#c5372c">⏰ sans réponse ${svAge(d)} j</span>`:""}${d.retour?`<span class="kp">📅 retour le ${fd(d.retour.pd)}</span>`:""}</div>`:""}
    ${(()=>{const qq=quick(f,d);return qq?`<div class="kx">${qq}</div>`:""})()}</div>`}
 function meteoHTML(){
-  const open=DOS.filter(d=>d.file!=="fini"&&FILES.some(z=>z.k===d.file)&&(!catF||d.cat===catF));
+  const open=DOS.filter(d=>d.file!=="fini"&&d.file!=="gar"&&FILES.some(z=>z.k===d.file)&&(!catF||d.cat===catF));
   let g=0,o=0,r=0;open.forEach(d=>{const f=FILES.find(z=>z.k===d.file);const l=ageLvl(f,d);if(l===2)r++;else if(l===1)o++;else g++});
   const n=open.length,ratio=n?r/n:0;
   const [sky,mot]=n===0?["☀️","Rien en attente"]:r===0&&o===0?["☀️","Grand beau : tout est à jour"]:r===0?["🌤️","Beau temps, quelques dossiers à surveiller"]:ratio<.15?["⛅","Quelques nuages"]:ratio<.35?["🌧️","Ça se couvre"]:["⛈️","Orage : trop de retards"];
@@ -868,9 +876,10 @@ function meteoHTML(){
    <div class="gauge" role="img" aria-label="${g} dans les temps, ${o} à surveiller, ${r} en retard"><div class="gb"><i style="width:${pct(g)};background:${AGE_C[0]}"></i><i style="width:${pct(o)};background:${AGE_C[1]}"></i><i style="width:${pct(r)};background:${AGE_C[2]}"></i></div>
    <div class="gl"><span><i class="dot" style="background:${AGE_C[0]}"></i>${g} dans les temps</span><span><i class="dot" style="background:${AGE_C[1]}"></i>${o} à surveiller</span><span><i class="dot" style="background:${AGE_C[2]}"></i>${r} en retard</span></div></div>`}
 function boardHTML(){
-  return FILES.filter(f=>f.k!=="fini").map(f=>{const L=colList(f),lt=L.filter(d=>ageLvl(f,d)===2).length,lim=MORE[f.k]?1e9:(f.k==="fini"?15:40);
-    return `<section class="col" style="--c:${f.c}" data-col="${f.k}" aria-label="${esc(f.n)}">
-     <div class="ch"><span class="t">${f.ico} ${esc(f.n)}</span>${lt?`<span class="lt">${lt} en retard</span>`:""}<span class="n">${L.length}</span></div>
+  const FS=FILES.filter(f=>f.k!=="fini"&&f.k!=="gar"&&(!WIDE||f.k===WIDE));
+  return FS.map(f=>{const L=colList(f),lt=L.filter(d=>ageLvl(f,d)===2).length,lim=(MORE[f.k]||WIDE)?1e9:40;
+    return `<section class="col${WIDE?" wide":""}" style="--c:${f.c}" data-col="${f.k}" aria-label="${esc(f.n)}">
+     <div class="ch"><span class="t">${f.ico} ${esc(f.n)}</span>${lt?`<span class="lt">${lt} en retard</span>`:""}<span class="n">${L.length}</span><button type="button" class="wb" data-wide="${f.k}" title="${WIDE?"Revenir à toutes les colonnes":"Dérouler la colonne sur toute la largeur"}">${WIDE?"✕ Toutes les colonnes":"⤢"}</button></div>
      <div class="cs">${esc(f.sub)}</div>
      <div class="cards">${L.slice(0,lim).map(d=>cardHTML(f,d)).join("")||`<div class="kempty">${f.k==="apl"&&C.aplErr?"Lecture impossible":"Rien ici 👌"}</div>`}
      ${L.length>lim?`<button type="button" class="kmore" data-more="${f.k}">+ ${L.length-lim} autres</button>`:""}</div></section>`}).join("")}
@@ -891,16 +900,19 @@ const _rb=render;render=function(){
   document.body.classList.toggle("vboard",VIEW==="board");
   [...$("#vtog").children].forEach(b=>b.setAttribute("aria-pressed",b.dataset.v===VIEW));
   $("#meteo").innerHTML=meteoHTML();
-  {const nf=DOS.filter(d=>d.file==="fini"&&(!catF||d.cat===catF)).length;$("#voirfini").textContent="✅ Voir les terminés ("+nf+")"}
+  {const nf=DOS.filter(d=>d.file==="fini"&&(!catF||d.cat===catF)).length;$("#voirfini").textContent="✅ Voir les terminés ("+nf+")";
+   const ng=DOS.filter(d=>d.file==="gar"&&(!catF||d.cat===catF)).length;$("#voirgar").textContent="🛡️ Non facturables à traiter ("+ng+")";$("#voirgar").style.fontWeight=ng?"800":"600"}
   if(VIEW==="board"){const bd=$("#board"),sx=bd.scrollLeft,sc={};bd.querySelectorAll(".cards").forEach(c=>sc[c.parentNode.dataset.col]=c.scrollTop);
     bd.innerHTML=boardHTML();bd.scrollLeft=sx;bd.querySelectorAll(".cards").forEach(c=>{const v=sc[c.parentNode.dataset.col];if(v)c.scrollTop=v})}
   drawerSync()};
+$("#voirgar").addEventListener("click",()=>{VIEW="list";cur="gar";step=-1;OPEN=null;saveView();saveVue();render()});
 $("#voirfini").addEventListener("click",()=>{VIEW="list";cur="fini";step=-1;OPEN=null;saveView();saveVue();render()});
 $("#vtog").addEventListener("click",e=>{const b=e.target.closest("[data-v]");if(!b)return;VIEW=b.dataset.v;OPEN=null;saveView();render()});
 /* clics sur le tableau */
 const QT={take:"C'est à toi : les autres voient ton nom",pc1:"Pièce commandée",pc2:"✅ Pièce reçue : crée le retour dans Organilog, il arrivera dans 📥 À planifier",dv1:"Devis envoyé",dv2:"✅ Devis accepté : crée le retour dans Organilog",dv3:"Devis refusé : ligne close",fac:"🧾 Facturé",clos:"Close"};
 $("#board").addEventListener("click",e=>{
   const m=e.target.closest("[data-more]");if(m){MORE[m.dataset.more]=1;render();return}
+  const wb=e.target.closest("[data-wide]");if(wb){WIDE=WIDE?"":wb.dataset.wide;saveWide();$("#board").scrollLeft=0;render();if(WIDE)$("#board").scrollIntoView({behavior:"smooth",block:"start"});return}
   const q=e.target.closest("[data-q]");if(q){e.stopPropagation();const k=q.dataset.k,w=q.dataset.q;
     if(w==="open"){OPEN=k;render();return}
     const cl=act(k,w);toast(QT[w]+(cl&&(w==="fac"||w==="clos")?" · "+cl:""));render();return}
