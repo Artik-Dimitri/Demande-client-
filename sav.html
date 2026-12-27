@@ -186,6 +186,7 @@ body.vboard .wrap{max-width:none}
 .kc .kb{font:inherit;font-size:12px;font-weight:700;border:1px solid var(--c);color:var(--c);background:transparent;border-radius:7px;padding:3px 9px;cursor:pointer}
 .kc .kb:hover{background:var(--c);color:#fff}
 .kc .kb.full{background:var(--c);color:#fff}
+.linkb{font:inherit;font-size:12px;font-weight:600;color:var(--ok);background:transparent;border:0;padding:0;margin-left:auto;cursor:pointer;text-decoration:underline}
 .kmore{font:inherit;font-size:12px;color:var(--muted);background:transparent;border:1px dashed var(--line);border-radius:8px;padding:6px;cursor:pointer}
 .kempty{font-size:12.5px;color:var(--muted);text-align:center;padding:14px 6px}
 .legend{display:flex;gap:14px;flex-wrap:wrap;font-size:12px;color:var(--muted);margin:2px 0 10px}
@@ -210,7 +211,7 @@ body:not(.vboard) #board,body:not(.vboard) #legend{display:none}
 </header>
 <div id="journal" class="journal" hidden></div>
 <div class="meteo" id="meteo"></div>
-<div class="legend" id="legend"><span><i class="dot" style="background:#2f8a5b"></i>Dans les temps</span><span><i class="dot" style="background:#d98a12"></i>Ça commence à traîner</span><span><i class="dot" style="background:#c5372c"></i>En retard</span><span>· Clique une carte pour tout voir. Glisse-la dans « Terminés » quand c'est réglé.</span></div>
+<div class="legend" id="legend"><span><i class="dot" style="background:#2f8a5b"></i>Dans les temps</span><span><i class="dot" style="background:#d98a12"></i>Ça commence à traîner</span><span><i class="dot" style="background:#c5372c"></i>En retard</span><span>· Clique une carte pour tout voir.</span><button type="button" class="linkb" id="voirfini">✅ Voir les terminés</button></div>
 
 <button type="button" class="nvalert" id="nvalert" hidden></button>
 <button type="button" class="nvalert svalert" id="svalert" hidden></button>
@@ -848,7 +849,7 @@ function cardHTML(f,d){const cl=C.cli[d.c]||{t:"Client n° "+d.c,v:""},lv=ageLvl
   const st=STEPLAB[f.k]&&!d.retour?`<span class="kp">${STEPLAB[f.k][Math.min((f.k==="piece"?d.a.pc:d.a.dv)||0,1)]}</span>`:"";
   const w=d.a.pris,pr=w?`<span class="kp${w===ME?" me":""}">👤 ${esc(w===ME?"Moi":w.split(" ")[0])}</span>`:"";
   const tx=(src.nom||src.pc||src.com||"").trim();
-  const drag=["piece","devis","fac","rien","gar","fini"].includes(f.k)&&!d.retour;
+  const drag=false;
   return `<div class="kc a${lv}" role="button" tabindex="0" data-open="${d.key}"${drag?` draggable="true" data-drag="${d.key}"`:""}>
    <div class="kt">${urg(d)?"🚨 ":""}${esc(cl.t)}${cl.v?` <span class="kv">· ${esc(cl.v)}</span>`:""}</div>
    <div class="km"><span class="age">${esc(ageTxt(f,d))}</span><span>${d.cat==="SAV"?"SAV":"Maint."}</span>${d.techs&&d.techs.length?`<span>👷 ${esc(d.techs.map(techN).map(n=>String(n).split(" ")[0]).join(", "))}</span>`:""}${nums.length?`<span class="kn">#${esc(nums.slice(-2).join(" #"))}</span>`:""}</div>
@@ -867,7 +868,7 @@ function meteoHTML(){
    <div class="gauge" role="img" aria-label="${g} dans les temps, ${o} à surveiller, ${r} en retard"><div class="gb"><i style="width:${pct(g)};background:${AGE_C[0]}"></i><i style="width:${pct(o)};background:${AGE_C[1]}"></i><i style="width:${pct(r)};background:${AGE_C[2]}"></i></div>
    <div class="gl"><span><i class="dot" style="background:${AGE_C[0]}"></i>${g} dans les temps</span><span><i class="dot" style="background:${AGE_C[1]}"></i>${o} à surveiller</span><span><i class="dot" style="background:${AGE_C[2]}"></i>${r} en retard</span></div></div>`}
 function boardHTML(){
-  return FILES.map(f=>{const L=colList(f),lt=L.filter(d=>ageLvl(f,d)===2).length,lim=MORE[f.k]?1e9:(f.k==="fini"?15:40);
+  return FILES.filter(f=>f.k!=="fini").map(f=>{const L=colList(f),lt=L.filter(d=>ageLvl(f,d)===2).length,lim=MORE[f.k]?1e9:(f.k==="fini"?15:40);
     return `<section class="col" style="--c:${f.c}" data-col="${f.k}" aria-label="${esc(f.n)}">
      <div class="ch"><span class="t">${f.ico} ${esc(f.n)}</span>${lt?`<span class="lt">${lt} en retard</span>`:""}<span class="n">${L.length}</span></div>
      <div class="cs">${esc(f.sub)}</div>
@@ -890,9 +891,11 @@ const _rb=render;render=function(){
   document.body.classList.toggle("vboard",VIEW==="board");
   [...$("#vtog").children].forEach(b=>b.setAttribute("aria-pressed",b.dataset.v===VIEW));
   $("#meteo").innerHTML=meteoHTML();
+  {const nf=DOS.filter(d=>d.file==="fini"&&(!catF||d.cat===catF)).length;$("#voirfini").textContent="✅ Voir les terminés ("+nf+")"}
   if(VIEW==="board"){const bd=$("#board"),sx=bd.scrollLeft,sc={};bd.querySelectorAll(".cards").forEach(c=>sc[c.parentNode.dataset.col]=c.scrollTop);
     bd.innerHTML=boardHTML();bd.scrollLeft=sx;bd.querySelectorAll(".cards").forEach(c=>{const v=sc[c.parentNode.dataset.col];if(v)c.scrollTop=v})}
   drawerSync()};
+$("#voirfini").addEventListener("click",()=>{VIEW="list";cur="fini";step=-1;OPEN=null;saveView();saveVue();render()});
 $("#vtog").addEventListener("click",e=>{const b=e.target.closest("[data-v]");if(!b)return;VIEW=b.dataset.v;OPEN=null;saveView();render()});
 /* clics sur le tableau */
 const QT={take:"C'est à toi : les autres voient ton nom",pc1:"Pièce commandée",pc2:"✅ Pièce reçue : crée le retour dans Organilog, il arrivera dans 📥 À planifier",dv1:"Devis envoyé",dv2:"✅ Devis accepté : crée le retour dans Organilog",dv3:"Devis refusé : ligne close",fac:"🧾 Facturé",clos:"Close"};
