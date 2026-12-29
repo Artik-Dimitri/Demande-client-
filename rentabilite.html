@@ -7,7 +7,11 @@ addEventListener("storage",function(e){if(e.key===K)location.reload()});
 if(!S)return;document.documentElement.classList.add("sobre");var R;
 try{R=new RegExp("(?:\\p{Extended_Pictographic}|\\p{Regional_Indicator})(?:\\uFE0F|\\u200D\\p{Extended_Pictographic}|[\\u{1F3FB}-\\u{1F3FF}])*\\uFE0F?[ \\u00A0]?","gu")}catch(e){return}
 function fix(n){var p=n.parentNode,t=n.nodeValue;if(!t||!p||/^(SCRIPT|STYLE|TEXTAREA)$/.test(p.nodeName))return;var v=t.replace(R,"");if(v===t)return;
- if(!v.trim()&&p.textContent.trim()===t.trim())return;n.nodeValue=v}
+ if(!v.trim()&&p.nodeType===1&&p.textContent.trim()===t.trim()){
+  /* icône seule : on la garde si c'est tout le contenu d'un bouton ou d'un lien (sinon il serait vide), sinon on la cache */
+  var f=p.closest&&p.closest("button,a,[role=button],select,option,label");if(f&&f.textContent.trim()===t.trim())return;
+  if(p!==document.body&&!/^(BODY|HTML|TD|TH|LI)$/.test(p.nodeName)){p.style.setProperty("display","none","important");return}}
+ n.nodeValue=v}
 function walk(r){if(r.nodeType===3)return fix(r);if(r.nodeType!==1||/^(SCRIPT|STYLE|TEXTAREA)$/.test(r.nodeName))return;
  var w=document.createTreeWalker(r,4),a=[],x;while(x=w.nextNode())a.push(x);a.forEach(fix);
  [r].concat([].slice.call(r.querySelectorAll("[title]"))).forEach(function(el){var v=el.getAttribute&&el.getAttribute("title");if(v&&v.replace(R,"")!==v)el.setAttribute("title",v.replace(R,""))})}
