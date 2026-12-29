@@ -1,6 +1,18 @@
 <!DOCTYPE html>
 <html lang="fr">
 <head>
+<script id="ee-style">/* Affichage Ludique / Pro, choisi sur l'accueil, gardé sur ce poste */(function(){var K="ee-style",S=false;try{S=localStorage.getItem(K)==="sobre"}catch(e){}
+window.EE_STYLE={sobre:S,set:function(v){try{localStorage.setItem(K,v?"sobre":"fun")}catch(e){}location.reload()}};
+addEventListener("storage",function(e){if(e.key===K)location.reload()});
+if(!S)return;document.documentElement.classList.add("sobre");var R;
+try{R=new RegExp("(?:\\p{Extended_Pictographic}|\\p{Regional_Indicator})(?:\\uFE0F|\\u200D\\p{Extended_Pictographic}|[\\u{1F3FB}-\\u{1F3FF}])*\\uFE0F?[ \\u00A0]?","gu")}catch(e){return}
+function fix(n){var p=n.parentNode,t=n.nodeValue;if(!t||!p||/^(SCRIPT|STYLE|TEXTAREA)$/.test(p.nodeName))return;var v=t.replace(R,"");if(v===t)return;
+ if(!v.trim()&&p.textContent.trim()===t.trim())return;n.nodeValue=v}
+function walk(r){if(r.nodeType===3)return fix(r);if(r.nodeType!==1||/^(SCRIPT|STYLE|TEXTAREA)$/.test(r.nodeName))return;
+ var w=document.createTreeWalker(r,4),a=[],x;while(x=w.nextNode())a.push(x);a.forEach(fix);
+ [r].concat([].slice.call(r.querySelectorAll("[title]"))).forEach(function(el){var v=el.getAttribute&&el.getAttribute("title");if(v&&v.replace(R,"")!==v)el.setAttribute("title",v.replace(R,""))})}
+function go(){walk(document.body);new MutationObserver(function(ms){ms.forEach(function(m){if(m.type==="characterData")fix(m.target);else m.addedNodes.forEach(walk)})}).observe(document.body,{childList:true,subtree:true,characterData:true})}
+if(document.body)go();else document.addEventListener("DOMContentLoaded",go)})();</script>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>Suivi SAV Artik</title>
@@ -147,6 +159,9 @@ html.embed header.top .brand{display:none}html.embed header.top{justify-content:
 
 /* ===== Vue tableau (colonnes) + météo ===== */
 body.vboard .wrap{max-width:none}
+html.sobre .meteo .mt b{font-family:var(--f-body);font-size:18px;font-weight:700}
+html.sobre .kc{border-left-width:4px}
+html.sobre .legend .dot,html.sobre .gauge .dot{border-radius:2px}
 .vtog{display:inline-flex;border:1px solid var(--line);border-radius:999px;overflow:hidden;background:var(--surface)}
 .vtog button{font:inherit;font-weight:600;font-size:13px;border:0;background:transparent;color:var(--ink);padding:6px 14px;cursor:pointer}
 .vtog button[aria-pressed=true]{background:var(--ink);color:var(--bg)}
@@ -821,6 +836,9 @@ const _r=render;render=function(){techOpts();_r()};
 [...$("#cat").children].forEach(x=>x.setAttribute("aria-pressed",x.dataset.c===catF));
 
 
+/* Affichage Ludique / Pro : choisi sur l'accueil (voir le script ee-style dans <head>) */
+const SOBRE=!!(window.EE_STYLE&&window.EE_STYLE.sobre);
+
 /* ===================== Vue tableau ===================== */
 let VIEW="board",OPEN=null,MORE={},WIDE="";
 try{WIDE=localStorage.getItem("sav-wide")||""}catch(e){}
@@ -885,8 +903,9 @@ function meteoHTML(){
   const [sky,mot]=n===0?["☀️","Rien en attente"]:r===0&&o===0?["☀️","Grand beau : tout est à jour"]:r===0?["🌤️","Beau temps, quelques dossiers à surveiller"]:ratio<.15?["⛅","Quelques nuages"]:ratio<.35?["🌧️","Ça se couvre"]:["⛈️","Orage : trop de retards"];
   const old=open.map(d=>{const f=FILES.find(z=>z.k===d.file);return {d,a:f.k==="apl"?aplAge(d):f.k==="planif"?0:(ageOf(d)||0)}}).sort((x,y)=>y.a-x.a)[0];
   const pct=v=>n?(100*v/n).toFixed(1)+"%":"0";
-  return `<div class="sky" aria-hidden="true">${sky}</div>
-   <div class="mt"><b>${mot}</b><span>${n} dossier${n>1?"s":""} en cours${r?` · <strong style="color:#c5372c">${r} en retard</strong>`:""}${old&&old.a>0?` · le plus ancien : ${old.a} j (${esc((C.cli[old.d.c]||{}).t||"")})`:""}</span></div>
+  const motS=n===0?"Aucun dossier en attente":r===0?"Tous les dossiers sont dans les délais":r+" dossier"+(r>1?"s":"")+" en retard sur "+n;
+  return `${SOBRE?"":`<div class="sky" aria-hidden="true">${sky}</div>`}
+   <div class="mt"><b>${SOBRE?"État du SAV : "+motS:mot}</b><span>${n} dossier${n>1?"s":""} en cours${r?` · <strong style="color:#c5372c">${r} en retard</strong>`:""}${old&&old.a>0?` · le plus ancien : ${old.a} j (${esc((C.cli[old.d.c]||{}).t||"")})`:""}</span></div>
    <div class="gauge" role="img" aria-label="${g} dans les temps, ${o} à surveiller, ${r} en retard"><div class="gb"><i style="width:${pct(g)};background:${AGE_C[0]}"></i><i style="width:${pct(o)};background:${AGE_C[1]}"></i><i style="width:${pct(r)};background:${AGE_C[2]}"></i></div>
    <div class="gl"><span><i class="dot" style="background:${AGE_C[0]}"></i>${g} dans les temps</span><span><i class="dot" style="background:${AGE_C[1]}"></i>${o} à surveiller</span><span><i class="dot" style="background:${AGE_C[2]}"></i>${r} en retard</span></div></div>`}
 function boardHTML(){

@@ -1,6 +1,18 @@
 <!doctype html>
 <html lang="fr">
 <head>
+<script id="ee-style">/* Affichage Ludique / Pro, choisi sur l'accueil, gardé sur ce poste */(function(){var K="ee-style",S=false;try{S=localStorage.getItem(K)==="sobre"}catch(e){}
+window.EE_STYLE={sobre:S,set:function(v){try{localStorage.setItem(K,v?"sobre":"fun")}catch(e){}location.reload()}};
+addEventListener("storage",function(e){if(e.key===K)location.reload()});
+if(!S)return;document.documentElement.classList.add("sobre");var R;
+try{R=new RegExp("(?:\\p{Extended_Pictographic}|\\p{Regional_Indicator})(?:\\uFE0F|\\u200D\\p{Extended_Pictographic}|[\\u{1F3FB}-\\u{1F3FF}])*\\uFE0F?[ \\u00A0]?","gu")}catch(e){return}
+function fix(n){var p=n.parentNode,t=n.nodeValue;if(!t||!p||/^(SCRIPT|STYLE|TEXTAREA)$/.test(p.nodeName))return;var v=t.replace(R,"");if(v===t)return;
+ if(!v.trim()&&p.textContent.trim()===t.trim())return;n.nodeValue=v}
+function walk(r){if(r.nodeType===3)return fix(r);if(r.nodeType!==1||/^(SCRIPT|STYLE|TEXTAREA)$/.test(r.nodeName))return;
+ var w=document.createTreeWalker(r,4),a=[],x;while(x=w.nextNode())a.push(x);a.forEach(fix);
+ [r].concat([].slice.call(r.querySelectorAll("[title]"))).forEach(function(el){var v=el.getAttribute&&el.getAttribute("title");if(v&&v.replace(R,"")!==v)el.setAttribute("title",v.replace(R,""))})}
+function go(){walk(document.body);new MutationObserver(function(ms){ms.forEach(function(m){if(m.type==="characterData")fix(m.target);else m.addedNodes.forEach(walk)})}).observe(document.body,{childList:true,subtree:true,characterData:true})}
+if(document.body)go();else document.addEventListener("DOMContentLoaded",go)})();</script>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>Accueil – Artik &amp; Chassaing</title>
@@ -93,6 +105,10 @@ html.embed .appbar{display:none}
 @media (max-width:600px){.cheers{display:flex;overflow-x:auto;scroll-snap-type:x mandatory;margin-inline:-4px;padding:0 4px 4px}.cheer{flex:0 0 82%;scroll-snap-align:start}.hello .in{padding:14px 16px;gap:12px}.hello h1{font-size:28px}.av{display:none}}
 @media (max-width:420px){.hello h1{font-size:28px}.av{width:50px;height:50px;font-size:22px}.tile .v{font-size:28px}}
 @media (prefers-reduced-motion:reduce){.cheer{animation:none}.week .b{transition:none}}
+.stylepick{margin-left:auto;align-self:flex-start;display:inline-flex;align-items:center;gap:0;border:1px solid var(--line,#e3e0dd);border-radius:999px;overflow:hidden;font-size:12.5px;background:var(--surface,#fff)}
+.stylepick span{padding:5px 10px;color:var(--muted,#6f6b69);font-weight:600}
+.stylepick button{font:inherit;font-weight:600;border:0;border-left:1px solid var(--line,#e3e0dd);background:transparent;color:inherit;padding:5px 12px;cursor:pointer}
+.stylepick button[aria-pressed=true]{background:var(--ink,#242223);color:var(--bg,#fff)}
 </style>
 </head>
 <body>
@@ -383,6 +399,7 @@ function render(S){
   <section class="hello"><div class="line4" aria-hidden="true"><i></i><i></i><i></i><i></i></div><div class="in">
     <div class="av" style="--pc:${pc}">${esc((S.me.nom||"?").slice(0,1).toUpperCase())}</div>
     <div class="t"><h1>${hi} ${esc(S.me.nom)} 👋</h1><div class="dt">${esc(dt)}</div><div class="mood">${mood}</div></div>
+    <div class="stylepick" role="group" aria-label="Affichage"><span>Affichage</span><button type="button" data-style="fun" aria-pressed="${!(window.EE_STYLE&&EE_STYLE.sobre)}">🎈 Ludique</button><button type="button" data-style="sobre" aria-pressed="${!!(window.EE_STYLE&&EE_STYLE.sobre)}">Pro</button></div>
   </div>${jourHTML(S.me.nom)}</section>
   ${S.rattEv.length+S.rattTk.length?`<section class="ratt" role="status"><span class="e">🔁</span><div><b>${S.rattEv.length+S.rattTk.length} chose${S.rattEv.length+S.rattTk.length>1?"s":""} à rattraper</b><span>${[S.rattEv.length?S.rattEv.length+" rendez-vous pas coché"+(S.rattEv.length>1?"s":"")+" « fait »":"",S.rattTk.length?S.rattTk.length+" tâche"+(S.rattTk.length>1?"s":"")+" en retard":""].filter(Boolean).join(" · ")}. On décide quand les faire ?</span></div><button class="btn" type="button" data-ratt>Rattraper →</button></section>`:""}
   <div class="cheers">${cheers(S).map(c=>`<div class="cheer" style="--cs:var(--${c.col}s)"><span class="e">${c.e}</span><div><b>${esc(c.t)}</b><span>${esc(c.x)}</span></div></div>`).join("")}</div>
@@ -398,6 +415,7 @@ function render(S){
   $("#app").hidden=false;$("#gate").hidden=true;
 }
 document.addEventListener("click",e=>{if(e.target.closest("[data-ratt]")){try{localStorage.setItem("ag-ratt-open",String(Date.now()))}catch(x){}go("agenda","agenda.html")}});
+document.addEventListener("click",e=>{const b=e.target.closest("[data-style]");if(!b||!window.EE_STYLE)return;const v=b.dataset.style==="sobre";if(v!==EE_STYLE.sobre)EE_STYLE.set(v)});
 document.addEventListener("click",e=>{const b=e.target.closest("[data-go]");if(b)go(b.dataset.go,b.dataset.f)});
 
 (async()=>{
